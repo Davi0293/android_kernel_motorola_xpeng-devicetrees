@@ -148,8 +148,10 @@
 /* xpeng 6.6 M5: display (msm_drm from M6 display-drivers + xpeng patches) */
 #include "lahaina-xpeng-display.dtsi"
 /* xpeng 6.6 M6: GPU zap shader + GMU iommu (5.10 port) */
-/* GPU: in-tree drm/msm (was kgsl: lahaina-xpeng-gpu.dtsi) */
-#include "lahaina-xpeng66-gpu-drm.dtsi"
+/* GPU: kgsl (graphics-kernel msm_kgsl, the release GPU stack). The in-tree drm/msm GPU (8xx experiment,
+ * 6.6/port-notes/gpu8xx, on hold since 2026-11-25) uses lahaina-xpeng66-gpu-drm.dtsi here instead, with
+ * GPU=drm in 6.6/partitions/build-odm66.sh and the drm module lists. */
+#include "lahaina-xpeng-gpu.dtsi"
 /* xpeng 6.6: touch (Novatek NT36672E TDDI on QUP SE6 SPI, Moto touchscreen_mmi + nova_0flash_mmi) */
 #include "lahaina-xpeng-touchscreen.dtsi"
 /* xpeng 6.6 M4: modem (MPSS) via /dev/subsys_modem (xpeng_rproc_boot); rmtfs/memshare nodes as parrot 6.6 */
