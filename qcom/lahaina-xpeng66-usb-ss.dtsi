@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * lahaina-xpeng66-usb-ss.dtsi -- xpeng 6.6 M12: USB SuperSpeed (and the DP alt mode lanes) through
+ * the Parade PS5169 redriver. 6.6 version of the 5.10 lahaina-xpeng-usb-ss.dtsi:
+ *  - QMP combo PHY: the 6.6 lahaina-usb.dtsi already carries the converted <offset value> init
+ *    sequence (same values as the 5.10 file) and lahaina-xpeng-usb.dtsi already sets its pinctrl
+ *    to "unused" (gpio81 is CC_OUT for the redriver/dwc3, not the PHY portselect).
+ *  - PS5169 (drivers/usb/redriver/ps5169.c, 6.6 redriver core): QUP SE13 I2C 0x30, enable gpio7,
+ *    board tuning (config-seq) unchanged from Moto 5.4 / 5.10.
+ *  - orientation: 6.6 dwc3-msm reads the PMIC CC_OUT itself ("gpios" on the glue node,
+ *    dwc3_msm_orientation_gpio_init) and passes it to the redriver; 5.10 asked the redriver
+ *    (redriver_orientation_get), so the gpio moved from the redriver node to &usb0.
+ *  - undoes the M2 HS-only block of lahaina-xpeng-usb.dtsi (usb_nop_phy, high-speed).
+ * Load order: msm_gpi, i2c-msm-geni, redriver, ps5169 before dwc3-msm in vendor_boot (normal and
+ * recovery): dwc3-msm defers until the redriver is registered.
+ */
+
+&tlmm {
+	redriver_enable: redriver_enable {
+		mux {
+			pins = "gpio7";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio7";
+			drive-strength = <2>;
+			bias-disable;
+			output-high;
+		};
+	};
+};
+
+/* CC_OUT input: no pull, as Moto 5.4 (lahaina-pinctrl.dtsi pulls it up) */
+&usb3phy_portselect_gpio {
+	config {
+		/delete-property/ bias-pull-up;
+		bias-disable;
+	};
+};
+
+&qupv3_se13_i2c {
+	redriver: redriver@30 {
+		compatible = "parade,ps5169-redriver";
+		reg = <0x30>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&redriver_enable>;
+		redriver,enable-gpio = <&tlmm 7 0>;
+		config-seq =
+				/* <reg_offset, value, delay_us> */
+				<0x9d 0x80 10000
+				0x9d 0x00 0
+				0x40 0x80 0
+				0x9f 0x02 0
+				0x8d 0x01 0
+				0x90 0x01 0
+				0x51 0x87 0
+				0x50 0x20 0
+				0x54 0x11 0
+				0x5d 0x66 0
+				0x52 0x50 0
+				0x55 0x00 0
+				0x56 0x00 0
+				0x57 0x00 0
+				0x58 0x00 0
+				0x59 0x00 0
+				0x5a 0x00 0
+				0x5b 0x00 0
+				0x5e 0x07 0
+				0x5f 0x00 0
+				0x60 0x00 0
+				0x61 0x03 0
+				0x65 0x40 0
+				0x66 0x00 0
+				0x67 0x03 0
+				0x75 0x0c 0
+				0x77 0x00 0
+				0x78 0x7c 0>;
+	};
+};
+
+&usb0 {
+	ssusb_redriver = <&redriver>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&usb3phy_portselect_gpio>;
+	gpios = <&tlmm 81 0>;
+
+	dwc3@a600000 {
+		usb-phy = <&usb2_phy0>, <&usb_qmp_dp_phy>;
+		maximum-speed = "super-speed-plus";
+	};
+};

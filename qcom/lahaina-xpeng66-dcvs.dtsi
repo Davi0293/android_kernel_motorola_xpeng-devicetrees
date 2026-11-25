@@ -1,0 +1,387 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * lahaina-xpeng66-dcvs.dtsi -- xpeng 6.6 M5: bus DCVS (L3 / LLCC / DDR scaling).
+ *
+ * Framework: K6 drivers/soc/qcom/dcvs (qcom-dcvs.ko = dcvs + dcvs_icc +
+ * dcvs_epss, memlat.ko, bwmon.ko, qcom-pmu-lib.ko; DDR memlat reads the LLCC
+ * PMU through drivers/perf/qcom_llcc_pmu.ko and llcc-pmu@9095000 in lahaina.dtsi).
+ * Every property below is one the 6.6 drivers parse (dcvs.c qcom_dcvs_hw_probe /
+ * populate_freq_table, dcvs_epss.c populate_l3_table / populate_shared_offset,
+ * dcvs_icc.c setup_icc_sp_device, memlat.c memlat_grp_probe / memlat_mon_probe,
+ * bwmon.c configure_bwmon_resources / configure_bwmon_hw / bwmon_dcvs_register,
+ * pmu_lib.c init_pmu_events). Node layout follows parrot.dtsi (6.6); the LLCC
+ * hw + bwmon4 LLCC form follows sm6150/pineapple.dtsi (6.6), as parrot has no
+ * LLCC DCVS hw. Values are lahaina's 5.4 ones (5.4 lahaina.dtsi devfreq/memlat
+ * block), as already run on xpeng 5.10 (lahaina-xpeng-dcvs.dtsi, raw material).
+ *
+ * Nothing to switch off: the 5.4 devfreq-icc / bimc-bwmon / arm-memlat nodes and
+ * the EPSS L3 interconnect provider are not in the 6.6 lahaina.dtsi (B1 D6), so
+ * dcvs_epss is the only L3 voter.
+ *
+ *  - L3: EPSS at 0x18590000 (cpufreq_hw domains sit at +0x1000..+0x3fff, mapped
+ *    by qcom-cpufreq-hw; dcvs_epss uses plain devm_ioremap, no region request).
+ *    LUT at +0x100 (40 rows of 4 bytes, the default qcom,ftbl-row-size), one
+ *    shared vote at +0x90 (domain 0 of the old epss-l3 EPSS_L3_VOTE_REG).
+ *  - LLCC (gem_noc APPSS_PROC -> LLCC) and DDR (mc_virt LLCC -> EBI1): ICC slow
+ *    path (ACTIVE_ONLY tag). No dcvs_fp fast path (not validated on lahaina).
+ *  - No DDRQOS hw: dcvs_icc votes it with QCOM_ICC_TAG_PERF_MODE, but lahaina.c
+ *    bcm_mc0 has no perf_mode_mask (5.4 used AOP qoslat instead).
+ *  - DDR tables per /memory ddr_device_type (of_fdt_get_ddrtype): 7 = LPDDR4X,
+ *    8 = LPDDR5 (xpeng). 5.4 opp-supported-hw 0x80 = type 7 only, 0x100 = type 8.
+ *  - memlat miss events: 0x17 L2D refill (L3), 0x2A L3D refill (LLCC),
+ *    0x1000 LLCC PMU read miss (DDR), as 5.4 lahaina.
+ *  - qcom,pmu: no pmu-base (that is the CPUCP shared memory on parrot; lahaina
+ *    has no CPUCP), no AMU ids (A55 has no AMU), no qcom,long-counter.
+ *  - Node names / unit addresses are the 5.10 ones, so vendor_b's
+ *    init.kernel.post_boot.sh and powerhint_lahaina.json (bus_dcvs/LLCC/
+ *    90b6400.qcom,bwmon-llcc, globs ending in bwmon-ddr, bwmon-l3, latfloor,
+ *    gold, prime, and {LLCC,DDR}/boost_freq) find the same sysfs paths.
+ */
+
+&soc {
+	qcom_pmu: qcom,pmu {
+		compatible = "qcom,pmu";
+		/* <event cpu-mask amu-id cpucp-id> */
+		qcom,pmu-events-tbl =
+			< 0x0008 0xFF 0xFF 0xFF >,	/* INST_RETIRED */
+			< 0x0011 0xFF 0xFF 0xFF >,	/* CPU_CYCLES */
+			< 0x0017 0xFF 0xFF 0xFF >,	/* L2D_CACHE_REFILL */
+			< 0x002A 0xFF 0xFF 0xFF >,	/* L3D_CACHE_REFILL */
+			< 0x1000 0xFF 0xFF 0xFF >;	/* LLCC PMU read miss */
+	};
+
+	ddr_freq_table: ddr-freq-table {
+		lpddr4x-map {
+			qcom,ddr-type = <7>;
+			qcom,freq-tbl =
+				<  200000 >, <  451000 >, <  547000 >, <  681000 >,
+				<  768000 >, < 1017000 >, < 1353000 >, < 1555000 >,
+				< 1708000 >, < 2092000 >, < 2133000 >;
+		};
+
+		lpddr5-map {
+			qcom,ddr-type = <8>;
+			qcom,freq-tbl =
+				<  200000 >, <  451000 >, <  547000 >, <  681000 >,
+				<  768000 >, < 1017000 >, < 1555000 >, < 1708000 >,
+				< 2092000 >, < 2736000 >, < 3196000 >;
+		};
+	};
+
+	llcc_freq_table: llcc-freq-table {
+		qcom,freq-tbl =
+			<  150000 >, <  300000 >, <  466000 >, <  600000 >,
+			<  806000 >, <  933000 >, < 1000000 >;
+	};
+
+	qcom_dcvs: qcom,dcvs {
+		compatible = "qcom,dcvs";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		qcom_l3_dcvs_hw: l3 {
+			compatible = "qcom,dcvs-hw";
+			qcom,dcvs-hw-type = <2>;
+			qcom,bus-width = <32>;
+			reg = <0x18590000 0x4000>, <0x18590100 0xa0>;
+			reg-names = "l3-base", "l3tbl-base";
+
+			l3_dcvs_sp: sp {
+				compatible = "qcom,dcvs-path";
+				qcom,dcvs-path-type = <0>;
+				qcom,shared-offset = <0x0090>;
+			};
+		};
+
+		qcom_ddr_dcvs_hw: ddr {
+			compatible = "qcom,dcvs-hw";
+			qcom,dcvs-hw-type = <0>;
+			qcom,bus-width = <4>;
+			qcom,freq-tbl = <&ddr_freq_table>;
+
+			ddr_dcvs_sp: sp {
+				compatible = "qcom,dcvs-path";
+				qcom,dcvs-path-type = <0>;
+				interconnects = <&mc_virt MASTER_LLCC &mc_virt SLAVE_EBI1>;
+			};
+		};
+
+		qcom_llcc_dcvs_hw: llcc {
+			compatible = "qcom,dcvs-hw";
+			qcom,dcvs-hw-type = <1>;
+			qcom,bus-width = <16>;
+			qcom,freq-tbl = <&llcc_freq_table>;
+
+			llcc_dcvs_sp: sp {
+				compatible = "qcom,dcvs-path";
+				qcom,dcvs-path-type = <0>;
+				interconnects = <&gem_noc MASTER_APPSS_PROC &gem_noc SLAVE_LLCC>;
+			};
+		};
+	};
+
+	qcom_memlat: qcom,memlat {
+		compatible = "qcom,memlat";
+
+		ddr {
+			compatible = "qcom,memlat-grp";
+			qcom,target-dev = <&qcom_ddr_dcvs_hw>;
+			qcom,sampling-path = <&ddr_dcvs_sp>;
+			qcom,miss-ev = <0x1000>;
+
+			/* 5.4 cpu0-llcc-ddr-lat */
+			silver {
+				compatible = "qcom,memlat-mon";
+				qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3>;
+				qcom,sampling-enabled;
+
+				lpddr4x-map {
+					qcom,ddr-type = <7>;
+					qcom,cpufreq-memfreq-tbl =
+						<  300000  200000 >,
+						<  691200  451000 >,
+						< 1190400  547000 >,
+						< 1459200  768000 >,
+						< 1900800 1017000 >;
+				};
+
+				lpddr5-map {
+					qcom,ddr-type = <8>;
+					qcom,cpufreq-memfreq-tbl =
+						<  300000  200000 >,
+						<  691200  451000 >,
+						< 1190400  547000 >,
+						< 1459200  768000 >,
+						< 1900800 1555000 >;
+				};
+			};
+
+			/* 5.4 cpu4-llcc-ddr-lat */
+			gold {
+				compatible = "qcom,memlat-mon";
+				qcom,cpulist = <&CPU4 &CPU5 &CPU6 &CPU7>;
+				qcom,sampling-enabled;
+
+				lpddr4x-map {
+					qcom,ddr-type = <7>;
+					qcom,cpufreq-memfreq-tbl =
+						<  300000  200000 >,
+						<  672000  451000 >,
+						<  902400  547000 >,
+						< 1017600  768000 >,
+						< 1305600 1017000 >,
+						< 1593600 1353000 >,
+						< 1804800 1555000 >,
+						< 2188800 1708000 >,
+						< 2400000 2133000 >;
+				};
+
+				lpddr5-map {
+					qcom,ddr-type = <8>;
+					qcom,cpufreq-memfreq-tbl =
+						<  300000  200000 >,
+						<  672000  451000 >,
+						<  902400  547000 >,
+						< 1017600  768000 >,
+						< 1804800 1555000 >,
+						< 2304000 2092000 >,
+						< 2400000 3196000 >;
+				};
+			};
+
+			/* 5.4 cpu4-cpu-ddr-latfloor (compute governor) */
+			gold-compute {
+				compatible = "qcom,memlat-mon";
+				qcom,cpulist = <&CPU4 &CPU5 &CPU6 &CPU7>;
+				qcom,sampling-enabled;
+				qcom,compute-mon;
+
+				lpddr4x-map {
+					qcom,ddr-type = <7>;
+					qcom,cpufreq-memfreq-tbl =
+						< 1804800  200000 >,
+						< 2400000 1017000 >;
+				};
+
+				lpddr5-map {
+					qcom,ddr-type = <8>;
+					qcom,cpufreq-memfreq-tbl =
+						< 1804800  200000 >,
+						< 2400000 1555000 >;
+				};
+			};
+
+			/* 5.4 cpu7-cpu-ddr-latfloor (memlat, ratio_ceil 25000 in post_boot) */
+			prime-latfloor {
+				compatible = "qcom,memlat-mon";
+				qcom,cpulist = <&CPU7>;
+				qcom,sampling-enabled;
+
+				lpddr4x-map {
+					qcom,ddr-type = <7>;
+					qcom,cpufreq-memfreq-tbl =
+						< 2304000  200000 >,
+						< 2400000 2133000 >;
+				};
+
+				lpddr5-map {
+					qcom,ddr-type = <8>;
+					qcom,cpufreq-memfreq-tbl =
+						< 2304000  200000 >,
+						< 2400000 3196000 >;
+				};
+			};
+		};
+
+		llcc {
+			compatible = "qcom,memlat-grp";
+			qcom,target-dev = <&qcom_llcc_dcvs_hw>;
+			qcom,sampling-path = <&llcc_dcvs_sp>;
+			qcom,miss-ev = <0x2A>;
+
+			/* 5.4 cpu0-cpu-llcc-lat */
+			silver {
+				compatible = "qcom,memlat-mon";
+				qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3>;
+				qcom,cpufreq-memfreq-tbl =
+					<  300000  150000 >,
+					<  691200  300000 >,
+					< 1459200  466000 >,
+					< 1900800  600000 >;
+				qcom,sampling-enabled;
+			};
+
+			/* 5.4 cpu4-cpu-llcc-lat */
+			gold {
+				compatible = "qcom,memlat-mon";
+				qcom,cpulist = <&CPU4 &CPU5 &CPU6 &CPU7>;
+				qcom,cpufreq-memfreq-tbl =
+					<  300000  150000 >,
+					<  672000  300000 >,
+					< 1017600  466000 >,
+					< 1305600  600000 >,
+					< 1804800  806000 >,
+					< 2304000  933000 >,
+					< 2400000 1000000 >;
+				qcom,sampling-enabled;
+			};
+
+			/* 5.4 cpu4-cpu-llcc-latfloor (compute governor) */
+			gold-compute {
+				compatible = "qcom,memlat-mon";
+				qcom,cpulist = <&CPU4 &CPU5 &CPU6 &CPU7>;
+				qcom,cpufreq-memfreq-tbl =
+					< 1804800  150000 >,
+					< 2400000  600000 >;
+				qcom,sampling-enabled;
+				qcom,compute-mon;
+			};
+		};
+
+		l3 {
+			compatible = "qcom,memlat-grp";
+			qcom,target-dev = <&qcom_l3_dcvs_hw>;
+			qcom,sampling-path = <&l3_dcvs_sp>;
+			qcom,miss-ev = <0x17>;
+
+			/* 5.4 cpu0..3-cpu-l3-lat */
+			silver {
+				compatible = "qcom,memlat-mon";
+				qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3>;
+				qcom,cpufreq-memfreq-tbl =
+					<  300000  300000 >,
+					<  403200  403200 >,
+					<  499200  499200 >,
+					<  691200  614400 >,
+					<  806400  710400 >,
+					<  998400  806400 >,
+					< 1190400  998400 >,
+					< 1286400 1094400 >,
+					< 1459200 1248000 >,
+					< 1728000 1344000 >,
+					< 1804800 1440000 >,
+					< 1900800 1516800 >;
+				qcom,sampling-enabled;
+			};
+
+			/* 5.4 cpu4..6-cpu-l3-lat (ratio_ceil 4000 in post_boot) */
+			gold {
+				compatible = "qcom,memlat-mon";
+				qcom,cpulist = <&CPU4 &CPU5 &CPU6>;
+				qcom,cpufreq-memfreq-tbl =
+					<  300000  300000 >,
+					<  787200  614400 >,
+					< 1209600  806400 >,
+					< 1497600  998400 >,
+					< 1689600 1248000 >,
+					< 1900800 1344000 >,
+					< 2188800 1440000 >,
+					< 2400000 1516800 >;
+				qcom,sampling-enabled;
+			};
+
+			/* 5.4 cpu7-cpu-l3-lat (ratio_ceil 20000 in post_boot) */
+			prime {
+				compatible = "qcom,memlat-mon";
+				qcom,cpulist = <&CPU7>;
+				qcom,cpufreq-memfreq-tbl =
+					<  300000  300000 >,
+					<  787200  614400 >,
+					< 1209600  806400 >,
+					< 1497600  998400 >,
+					< 1689600 1248000 >,
+					< 1900800 1344000 >,
+					< 2188800 1440000 >,
+					< 2400000 1516800 >;
+				qcom,sampling-enabled;
+			};
+
+			/* 5.4 cpu7-cpu-l3-latfloor (compute governor) */
+			prime-compute {
+				compatible = "qcom,memlat-mon";
+				qcom,cpulist = <&CPU7>;
+				qcom,cpufreq-memfreq-tbl =
+					< 1996800  300000 >,
+					< 2400000 1516800 >;
+				qcom,sampling-enabled;
+				qcom,compute-mon;
+			};
+		};
+	};
+
+	/* 5.4 cpu-cpu-llcc-bwmon */
+	bwmon_llcc: qcom,bwmon-llcc@90b6400 {
+		compatible = "qcom,bwmon4";
+		reg = <0x90b6400 0x300>, <0x90b6300 0x200>;
+		reg-names = "base", "global_base";
+		interrupts = <GIC_SPI 581 IRQ_TYPE_LEVEL_HIGH>;
+		qcom,mport = <0>;
+		qcom,hw-timer-hz = <19200000>;
+		qcom,count-unit = <0x10000>;
+		qcom,target-dev = <&qcom_llcc_dcvs_hw>;
+	};
+
+	/* 5.4 cpu-llcc-ddr-bwmon */
+	bwmon_ddr: qcom,bwmon-ddr@9091000 {
+		compatible = "qcom,bwmon5";
+		reg = <0x9091000 0x1000>;
+		reg-names = "base";
+		interrupts = <GIC_SPI 81 IRQ_TYPE_LEVEL_HIGH>;
+		qcom,hw-timer-hz = <19200000>;
+		qcom,count-unit = <0x10000>;
+		qcom,target-dev = <&qcom_ddr_dcvs_hw>;
+	};
+
+	/* 5.4 snoop-l3-bwmon */
+	bwmon_l3: qcom,bwmon-l3@90b9100 {
+		compatible = "qcom,bwmon4";
+		reg = <0x90b9100 0x300>, <0x90b9000 0x200>;
+		reg-names = "base", "global_base";
+		interrupts = <GIC_SPI 226 IRQ_TYPE_LEVEL_HIGH>;
+		qcom,mport = <0>;
+		qcom,hw-timer-hz = <19200000>;
+		qcom,count-unit = <0x10000>;
+		qcom,target-dev = <&qcom_l3_dcvs_hw>;
+	};
+};

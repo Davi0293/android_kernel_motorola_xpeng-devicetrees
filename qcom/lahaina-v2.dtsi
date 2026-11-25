@@ -1,0 +1,53 @@
+#include "lahaina.dtsi"
+
+/ {
+	model = "Qualcomm Technologies, Inc. Lahaina v2";
+	compatible = "qcom,lahaina";
+	qcom,msm-id = <415 0x20000>, <456 0x20000>;
+};
+
+&CPU4 {
+	dynamic-power-coefficient = <499>;
+};
+
+&CPU5 {
+	dynamic-power-coefficient = <499>;
+};
+
+&CPU6 {
+	dynamic-power-coefficient = <499>;
+};
+
+&CPU7 {
+	dynamic-power-coefficient = <760>;
+};
+
+&c400_scandump {
+	qcom,dump-size = <0x22800>;
+};
+
+&c500_scandump {
+	qcom,dump-size = <0x22800>;
+};
+
+&c600_scandump {
+	qcom,dump-size = <0x22800>;
+};
+
+&c700_scandump {
+	qcom,dump-size = <0x22800>;
+};
+/* xpeng 6.6 M1: pcie not included (B2 sec.3); v2 pcie0 PHY sequence comes back with lahaina-pcie.dtsi (M3) */
+
+&clock_camcc {
+	compatible = "qcom,lahaina-camcc-v2", "syscon";
+};
+
+/*
+ * xpeng 6.6 M1: lahaina-v2-gpu.dtsi (gpu is M2, B2 sec.3) and the v2 tables of
+ * the 5.4 devfreq/memlat nodes (dropped from lahaina.dtsi with EPSS L3, B1 D6)
+ * are not carried.
+ */
+
+/* xpeng 6.6 M6: v2 GPU tables (5.10 lahaina-v2.dtsi:125) */
+#include "lahaina-v2-gpu.dtsi"

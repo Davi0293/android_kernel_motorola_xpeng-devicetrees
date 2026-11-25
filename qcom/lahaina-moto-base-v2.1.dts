@@ -1,0 +1,202 @@
+/* Copyright (c) 2020, The Linux Foundation. All rights reserved.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ */
+
+/dts-v1/;
+
+#include "lahaina-v2.1.dtsi"
+/* PMICs (pmk8350/pm8350/pm8350b/pm8350c/pmr735a/b): 5.4 gets these from
+ * lahaina-moto-common-overlay-base.dtsi, keep them in the base on 5.10 */
+#include "lahaina-pmic-overlay.dtsi"
+
+/ {
+	/* 5.4 lahaina-v2.1.dtsi also lists 501 (SM8350-AC, Snapdragon 888+,
+	 * moto g200); without it ABL finds no matching DTB */
+	qcom,msm-id = <415 0x20001>, <456 0x20001>, <501 0x20001>;
+	qcom,board-id = <0 0>;
+	platinfo = "";
+	channel-id-map = "";
+/*
+ * Some nodes need labels assigned to appear in __symbols__
+ */
+	/* lahaina.dtsi bootargs without earlycon (never enabled on 5.4
+	 * production, touches the QUP before ramoops is up) and with kpti=off
+	 * like 5.4 */
+	chosen: chosen {
+		bootargs = "rcupdate.rcu_expedited=1 rcu_nocbs=0-7 cpufreq.default_governor=performance kpti=off";
+	};
+	aliases: aliases { };
+	reserved_memory: reserved-memory { };
+	mot_batterydata: qcom,battery-data { };
+	utags: utags { };
+	hw: hw { };
+};
+
+&reserved_memory {
+	/* in the base (not the dtbo) so pstore works even if the overlay
+	 * fails; same node name as 5.4 lahaina-moto-common-overlay.dtsi */
+	/* 5.4-compatible ramoops area, no longer used by 5.10 (kept reserved) */
+	xpeng_old_ramoops: xpeng_old_ramoops@ae000000 {
+		no-map;
+		reg = <0x0 0xae000000 0x0 0x80000>;
+	};
+
+	/*
+	 * 5.10 ramoops, read back by 5.10 itself after a warm reset. 8M in
+	 * System RAM away from the kernel (0xa0080000), initrd (0xaec07000)
+	 * and firmware carve-outs.
+	 * xpeng DRAM loses ~11% of 1-bits (and gains ~0.3% 0->1) across a
+	 * PMIC warm reset, so keep 5 copies of each zone, vote each bit (set
+	 * in >= 2 copies) on attach, then RS(160,128) on top.
+	 */
+	ramoops_mem {
+		compatible = "ramoops";
+		no-map;
+		reg = <0x0 0xb5000000 0x0 0x800000>;
+		console-size = <0x400000>;
+		pmsg-size = <0x200000>;
+		record-size = <0x200000>;
+		copies = <5>;
+		ecc-size = <32>;
+		ecc-block-size = <128>; /* must be a power of 2 */
+	};
+
+	/* earlycon=ramcon,0xae080000: boot log from parse_early_param on */
+	ramcon_mem: ramcon_region@ae080000 {
+		no-map;
+		reg = <0x0 0xae080000 0x0 0x40000>;
+	};
+
+	tzlog_dump_mem: tzlog_dump_mem_region {
+		no-map;
+		reg = <0x0 0xadfd0000 0x0 0x30000>;
+	};
+
+	mmi_annotate_mem: mmi_annotate_mem_region {
+		no-map;
+		reg = <0x0 0xadfcf800 0x0 0x800>;
+	};
+};
+
+/* xpeng 6.6: mem-offline is no longer in lahaina.dtsi (B2 2.1), no delete needed */
+
+/* xpeng 6.6 M5: the 5.4 L3/LLCC/DDR devfreq nodes are already gone from the 6.6
+ * lahaina.dtsi, so there is nothing to switch off; lahaina-xpeng66-dcvs.dtsi (included
+ * below) adds the 6.6 qcom-dcvs/memlat/bwmon nodes. The 5.10 lahaina-xpeng-dcvs.dtsi
+ * is NOT included (raw material only). */
+
+/* moto reboot reason: qcom-reboot-reason (moto) needs both cells, as
+ * 5.4 lahaina-moto-common-overlay.dtsi ("bit" kept as on 5.4: whole byte) */
+&pmk8350_sdam_2 {
+	extra_restart_reason: restart@a0 {
+		reg = <0xa0 0x1>;
+		bit = <0 7>;
+	};
+};
+
+&soc {
+	reboot_reason {
+		nvmem-cells = <&restart_reason>, <&extra_restart_reason>;
+		nvmem-cell-names = "restart_reason", "extra_restart_reason";
+	};
+};
+
+/* xpeng: PMR735B does not answer on SPMI (gpio/temp-alarm reads fail with
+ * "transaction failed (0x3)"), so do not probe its peripherals */
+&pmr735b_tz { status = "disabled"; };
+&pmr735b_gpios { status = "disabled"; };
+&pmr735b_temp_alarm { status = "disabled"; };
+/* xpeng 6.6 M2: the PMIC device itself too. 6.6 qcom-spmi-pmic.c probe reads the
+ * revid and fails on a slave that does not answer (5.10 only logged it); with the
+ * node off nothing on SPMI USID 5 is touched. */
+&spmi_bus {
+	qcom,pmr735b@5 {
+		status = "disabled";
+	};
+};
+
+/* xpeng on 5.10: one file per subsystem (SoC-side here; board extras in the
+ * lahaina-xpeng-evb-overlay.dts dtbo). The order is the order they were added in:
+ * it decides the order of the nodes they create.
+ *
+ * xpeng 6.6 M1 (README sec.3 DT 3, B3 "base: include list"): only the M1/M2
+ * SoC files. Not included until their milestone:
+ *   qupv3      superseded: the 3 ICC paths sit on every SE in lahaina-qupv3.dtsi (B3, R17)
+ *   (qdss-off  included again at M2, regenerated against aoss_qmp: today only the
+ *              8 jtagmm nodes, coresight is not included, B2 sec.3)
+ *   display gpu touchscreen fastrpc wifi-bt video modem thermal-engine
+ *   usb-ss dp camera nfc fingerprint: M2/M3 techpack/peripheral nodes
+ *   (audio + bt-slimbus: M9, lahaina-xpeng66-audio.dtsi below)
+ */
+#include "lahaina-xpeng-storage.dtsi"
+#include "lahaina-xpeng-qseecom.dtsi"
+#include "lahaina-xpeng-remoteproc.dtsi"
+#include "lahaina-xpeng-usb.dtsi"
+#include "lahaina-xpeng-thermal.dtsi"
+#include "lahaina-xpeng-thermal-zones.dtsi"
+#include "lahaina-xpeng-power.dtsi"
+/* xpeng 6.6 M2: generated by tools/k66/qdss-off.py against aoss_qmp (B3 D7) */
+#include "lahaina-xpeng-qdss-off.dtsi"
+/* xpeng 6.6 M5: display (msm_drm from M6 display-drivers + xpeng patches) */
+#include "lahaina-xpeng-display.dtsi"
+/* xpeng 6.6 M6: GPU zap shader + GMU iommu (5.10 port) */
+/* GPU: in-tree drm/msm (was kgsl: lahaina-xpeng-gpu.dtsi) */
+#include "lahaina-xpeng66-gpu-drm.dtsi"
+/* xpeng 6.6: touch (Novatek NT36672E TDDI on QUP SE6 SPI, Moto touchscreen_mmi + nova_0flash_mmi) */
+#include "lahaina-xpeng-touchscreen.dtsi"
+/* xpeng 6.6 M4: modem (MPSS) via /dev/subsys_modem (xpeng_rproc_boot); rmtfs/memshare nodes as parrot 6.6 */
+#include "lahaina-xpeng-modem.dtsi"
+/* xpeng 6.6 M5 (power; 6.6/port-notes/m5/integrate.md). New 6.6 files modelled on the
+ * parrot 6.6 DT, not the 5.10 copies (lahaina-xpeng-dcvs/-thermal-engine.dtsi stay raw
+ * material). The Moto charger nodes come from the dtbo (lahaina-xpeng-charger-overlay.dtsi
+ * in lahaina-xpeng-evb-overlay.dts): no base include for the charger. */
+/* xpeng 6.6 M5: WALT cycle counter (walt governor, /proc/sys/walt) + qcom_lpm cluster governor */
+#include "lahaina-xpeng66-cpu.dtsi"
+/* xpeng 6.6 M5: bus DCVS (qcom-dcvs/memlat/bwmon, lahaina 5.4 values) */
+#include "lahaina-xpeng66-dcvs.dtsi"
+/* xpeng 6.6 M5: thermal cooling devices, zone fixes, thermal-engine needs. Keep LAST: it edits
+ * zones of lahaina-xpeng-thermal-zones.dtsi and labels of lahaina-thermal-modem.dtsi */
+#include "lahaina-xpeng66-thermal.dtsi"
+/* xpeng 6.6: FastRPC on the 6.6 driver (M6 dsp-kernel), parrot layout */
+#include "lahaina-xpeng66-dsp.dtsi"
+/* xpeng 6.6 M8 connectivity (6.6/port-notes/m8/integrate.md). Wi-Fi: QCA6490 on PCIe0 (6.6 pci-msm +
+ * cnss2; do NOT also include lahaina-pcie.dtsi or the 5.10 lahaina-xpeng-wifi-bt.dtsi). BT: QCA6490 on
+ * QUP SE18 HS-UART + btpower. NFC: ST21NFC on QUP SE15 I2C. bt and wifi both set S11B max 1012000 (same value). */
+#include "lahaina-xpeng66-wifi.dtsi"
+#include "lahaina-xpeng66-bt.dtsi"
+#include "lahaina-xpeng66-nfc.dtsi"
+/* M10 video: stock lahaina-vidc.dtsi + firmware carveout/PAS id (5.4 msm_vidc, HFI gen1) */
+#include "lahaina-xpeng66-video.dtsi"
+/* M11 camera: 5.10 camera DT + CVP, interconnects by name for the 6.6 icc API */
+#include "lahaina-xpeng66-camera.dtsi"
+/* xpeng 6.6 M9 audio (6.6/port-notes/m9/dt.md, integrate.md): Elite/APR audio SoC side (APR, q6core,
+ * msm_audio_ion, LPI TLMM, bolero skeleton, sound node, FSA4480, ext_disp) + BT SLIMbus (NGD v1.5.0, slimbam).
+ * Do NOT also include the 5.10 lahaina-xpeng-audio.dtsi / lahaina-xpeng-bt-slimbus.dtsi (it pulls them in). */
+#include "lahaina-xpeng66-audio.dtsi"
+/* M12 USB SuperSpeed: PS5169 redriver (6.6 redriver core), CC_OUT to dwc3-msm, SS PHY back in usb0 */
+#include "lahaina-xpeng66-usb-ss.dtsi"
+/* M12 DP alt mode: 5.10 sde_dp (+ 6.6 link_parent clock), FSA4480 AUX, altmode-glink, PS5169 lanes */
+#include "lahaina-xpeng66-dp.dtsi"
+/* M12 fingerprint: 5.10/5.4 nodes for the three side-key sensors (Egis/FPC/Goodix), used as is */
+#include "lahaina-xpeng-fingerprint.dtsi"
+
+/*
+ * xpeng 6.6: KPDPWR software debounce (qpnp-power-on). A key release can raise a second PON interrupt that reads
+ * "released" again; the driver then simulates a press+release (DOWN/UP ~0.1 ms after the real UP) = phantom press.
+ * PMK8350 is a gen3 PON: the HW debounce lives in the PBS block (0x871; HLOS 0x1371 reads 0 = "61 us"), and the
+ * driver only reads it there when it knows the PBS base: second reg, as parrot-pmic-overlay.dtsi. The sw debounce
+ * window is then the real HW debounce (~1.95 ms).
+ */
+&pmk8350_pon {
+	reg = <0x1300>, <0x800>;
+	reg-names = "pon_hlos", "pon_pbs";
+	qcom,kpdpwr-sw-debounce;
+};

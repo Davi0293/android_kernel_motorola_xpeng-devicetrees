@@ -1,0 +1,325 @@
+/*
+ * xpeng 6.6 M8: Wi-Fi (QCA6490 "HSP" on PCIe0). Worklog 6.6/port-notes/m8/wifi.md.
+ *
+ * - pcie0 + pcie0_msi in the 6.6 pci-msm format (K6 drivers/pci/controller/pci-msm.c parser,
+ *   DT6 ravelin-pcie.dtsi layout), lahaina values from the 5.10 lahaina-pcie.dtsi +
+ *   lahaina-v2.1.dtsi (v2.1 PHY sequence) + lahaina-xpeng-wifi-bt.dtsi (bw-scale triplets).
+ *   lahaina-pcie.dtsi (5.10 format) stays NOT included: it defines the same labels.
+ *   pcie1 (wil6210 11ad, dropped) is not created.
+ * - cnss_pci (pcie0_rp child) and the wlan overrides from DT6 wlan/lahaina-qca6490-cnss.dtsi
+ *   (QC 6.6 lahaina; that file is a dtbo fragment that re-creates the wlan node, so it cannot be
+ *   included next to lahaina.dtsi's wlan node): 6.6 cnss2 reads the IOVA window from the child named
+ *   cnss_pci0_iommu_region_partition (iommu-addresses, K >= 6.5), not qcom,iommu-dma-addr-pool.
+ *   qcom,same-dt-multi-dev is left out: the firmware sits in /vendor/firmware_mnt/image
+ *   without a qca6490/ dir (5.10 behaviour, no prefix).
+ * - bdf-names replaces the 5.10 Moto BDF table in cnss2 qmi.c: 6.6 cnss2
+ *   cnss_get_bdf_filename_from_dt() feeds it to the ELF BDF download (xpeng = "all"/epa).
+ */
+
+&soc {
+	pcie0: qcom,pcie@1c00000 {
+		compatible = "qcom,pci-msm";
+		device_type = "pci";
+
+		reg = <0x01c00000 0x3000>,
+			<0x01c06000 0x2000>,
+			<0x60000000 0xf1d>,
+			<0x60000f20 0xa8>,
+			<0x60001000 0x1000>,
+			<0x60100000 0x100000>;
+		reg-names = "parf", "phy", "dm_core", "elbi", "iatu", "conf";
+
+		cell-index = <0>;
+		linux,pci-domain = <0>;
+
+		#address-cells = <3>;
+		#size-cells = <2>;
+		ranges = <0x01000000 0x0 0x60200000 0x60200000 0x0 0x100000>,
+			<0x02000000 0x0 0x60300000 0x60300000 0x0 0x3d00000>;
+
+		/* global_int is level in HW; pci-msm requests it rising edge and the xpeng
+		 * IRQ_DISABLE_UNLAZY fix in pci-msm.c keeps its DRV disable from replaying it */
+		interrupt-parent = <&intc>;
+		interrupts = <GIC_SPI 140 IRQ_TYPE_LEVEL_HIGH>,
+			<GIC_SPI 149 IRQ_TYPE_LEVEL_HIGH>,
+			<GIC_SPI 150 IRQ_TYPE_LEVEL_HIGH>,
+			<GIC_SPI 151 IRQ_TYPE_LEVEL_HIGH>,
+			<GIC_SPI 152 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "int_global_int", "int_a", "int_b", "int_c",
+				"int_d";
+
+		msi-parent = <&pcie0_msi>;
+
+		perst-gpio = <&tlmm 94 0>;
+		wake-gpio = <&tlmm 96 0>;
+		pinctrl-names = "default", "sleep";
+		pinctrl-0 = <&pcie0_perst_default
+				&pcie0_clkreq_default
+				&pcie0_wake_default>;
+		pinctrl-1 = <&pcie0_perst_default
+				&pcie0_clkreq_sleep
+				&pcie0_wake_default>;
+
+		gdsc-core-vdd-supply = <&gcc_pcie_0_gdsc>;
+		/* 5.10 "vreg-1p8" on L6B at 1.2 V: 6.6 names it vreg-1p2 */
+		vreg-1p2-supply = <&L6B>;
+		vreg-0p9-supply = <&L5B>;
+		vreg-cx-supply = <&VDD_CX_LEVEL>;
+		qcom,vreg-1p2-voltage-level = <1200000 1200000 15000>;
+		qcom,vreg-0p9-voltage-level = <880000 880000 47900>;
+		qcom,vreg-cx-voltage-level = <RPMH_REGULATOR_LEVEL_MAX
+						RPMH_REGULATOR_LEVEL_NOM 0>;
+		/* <cx mx rate> per Gen (lahaina has no vreg-mx: mx repeats cx). 5.4 <cx rate>
+		 * pairs made a Gen2 runtime resume set CX to 19200000 -> regulator BUG (5.10) */
+		qcom,bw-scale =
+			<RPMH_REGULATOR_LEVEL_LOW_SVS RPMH_REGULATOR_LEVEL_LOW_SVS 19200000 /* Gen1 */
+			 RPMH_REGULATOR_LEVEL_LOW_SVS RPMH_REGULATOR_LEVEL_LOW_SVS 19200000 /* Gen2 */
+			 RPMH_REGULATOR_LEVEL_NOM RPMH_REGULATOR_LEVEL_NOM 100000000>; /* Gen3 */
+
+		interconnect-names = "icc_path";
+		interconnects = <&aggre2_noc MASTER_PCIE_0 &mc_virt SLAVE_EBI1>;
+
+		/* pcie_pipe_clk must be first (6.6 parser); one frequency and one
+		 * suppressible entry per clock. Suppressible = left on in DRV suspend. */
+		clocks = <&clock_gcc GCC_PCIE_0_PIPE_CLK>,
+			<&clock_rpmh RPMH_CXO_CLK>,
+			<&clock_gcc GCC_PCIE_0_AUX_CLK>,
+			<&clock_gcc GCC_PCIE_0_CFG_AHB_CLK>,
+			<&clock_gcc GCC_PCIE_0_MSTR_AXI_CLK>,
+			<&clock_gcc GCC_PCIE_0_SLV_AXI_CLK>,
+			<&clock_gcc GCC_PCIE_0_CLKREF_EN>,
+			<&clock_gcc GCC_PCIE_0_SLV_Q2A_AXI_CLK>,
+			<&clock_gcc GCC_AGGRE_NOC_PCIE_TBU_CLK>,
+			<&clock_gcc GCC_PCIE0_PHY_RCHNG_CLK>,
+			<&clock_gcc GCC_DDRSS_PCIE_SF_TBU_CLK>,
+			<&clock_gcc GCC_AGGRE_NOC_PCIE_0_AXI_CLK>,
+			<&clock_gcc GCC_AGGRE_NOC_PCIE_1_AXI_CLK>,
+			<&clock_gcc GCC_PCIE_0_PIPE_CLK_SRC>,
+			<&clock_gcc PCIE_0_PIPE_CLK>;
+		clock-names = "pcie_pipe_clk", "pcie_ref_clk_src",
+				"pcie_aux_clk", "pcie_cfg_ahb_clk",
+				"pcie_mstr_axi_clk", "pcie_slv_axi_clk",
+				"pcie_ldo", "pcie_slv_q2a_axi_clk",
+				"pcie_tbu_clk", "pcie_rate_change_clk",
+				"pcie_ddrss_sf_tbu_clk",
+				"pcie_aggre_noc_0_axi_clk",
+				"pcie_aggre_noc_1_axi_clk", "pcie_pipe_clk_mux",
+				"pcie_pipe_clk_ext_src";
+		qcom,pcie-clock-frequency = <0>, <0>, <19200000>, <0>, <0>,
+					<0>, <0>, <0>, <0>, <100000000>,
+					<0>, <0>, <0>, <0>, <0>;
+		clock-suppressible = <0>, <0>, <0>, <0>, <0>, <0>, <1>, <0>,
+				<0>, <0>, <0>, <0>, <0>, <0>, <0>;
+
+		resets = <&clock_gcc GCC_PCIE_0_BCR>,
+			<&clock_gcc GCC_PCIE_0_PHY_BCR>;
+		reset-names = "pcie_0_core_reset",
+				"pcie_0_phy_reset";
+
+		dma-coherent;
+		qcom,smmu-sid-base = <0x1c00>;
+		iommu-map = <0x0 &apps_smmu 0x1c00 0x1>,
+			<0x100 &apps_smmu 0x1c01 0x1>;
+
+		qcom,boot-option = <0x1>;	/* cnss2 enumerates */
+		/*
+		 * DRV (5.10 qcom,drv-supported): the ADSP ("lpass" SSR name, rpmsg pcie_drv)
+		 * keeps the link in L1ss while the APSS sleeps; without it the QCA6490 takes
+		 * WOW_REASON_PAGE_FAULT in suspend and WAKE# aborts every suspend.
+		 * L1ss sleep: 5.10 final runs <0> (lahaina-v2.1, ~16.7 mA overnight with
+		 * Wi-Fi) once global_int got IRQ_DISABLE_UNLAZY. Bring-up keeps it off (<1>,
+		 * the 5.10 "stable, XO stays on" setting); switch to <0> at the power pass.
+		 */
+		qcom,drv-name = "lpass";
+		qcom,l1ss-sleep-disable = <1>;
+		qcom,drv-l1ss-timeout-us = <5000>;
+		qcom,aux-clk-freq = <20>;	/* 19.2 MHz (5.10 qcom,use-19p2mhz-aux-clk) */
+		qcom,no-l0s-supported;
+		qcom,l1-2-th-scale = <2>;
+		qcom,l1-2-th-value = <70>;
+		qcom,ep-latency = <10>;
+
+		qcom,pcie-phy-ver = <21101>;
+		qcom,phy-status-offset = <0x214>;
+		qcom,phy-status-bit = <6>;
+		qcom,phy-power-down-offset = <0x240>;
+		/* lahaina v2.1 (5.10 lahaina-v2.1.dtsi &pcie0) */
+		qcom,phy-sequence = <0x0240 0x03 0x0
+				0x0094 0x08 0x0
+				0x0154 0x34 0x0
+				0x016c 0x08 0x0
+				0x0058 0x0f 0x0
+				0x00a4 0x42 0x0
+				0x0110 0x24 0x0
+				0x011c 0x03 0x0
+				0x0118 0xb4 0x0
+				0x010c 0x02 0x0
+				0x01bc 0x11 0x0
+				0x00bc 0x82 0x0
+				0x00d4 0x03 0x0
+				0x00d0 0x55 0x0
+				0x00cc 0x55 0x0
+				0x00b0 0x1a 0x0
+				0x00ac 0x0a 0x0
+				0x00c4 0x68 0x0
+				0x00e0 0x02 0x0
+				0x00dc 0xaa 0x0
+				0x00d8 0xab 0x0
+				0x00b8 0x34 0x0
+				0x00b4 0x14 0x0
+				0x0158 0x01 0x0
+				0x0074 0x06 0x0
+				0x007c 0x16 0x0
+				0x0084 0x36 0x0
+				0x0078 0x06 0x0
+				0x0080 0x16 0x0
+				0x0088 0x36 0x0
+				0x01b0 0x1e 0x0
+				0x01ac 0xca 0x0
+				0x01b8 0x18 0x0
+				0x01b4 0xa2 0x0
+				0x0050 0x07 0x0
+				0x0010 0x01 0x0
+				0x001c 0x31 0x0
+				0x0020 0x01 0x0
+				0x0024 0xde 0x0
+				0x0028 0x07 0x0
+				0x0030 0x4c 0x0
+				0x0034 0x06 0x0
+				0x0ee4 0x20 0x0
+				0x0e84 0x75 0x0
+				0x0e90 0x3f 0x0
+				0x115c 0x7f 0x0
+				0x1160 0xff 0x0
+				0x1164 0xbf 0x0
+				0x1168 0x3f 0x0
+				0x116c 0xd8 0x0
+				0x1170 0xdc 0x0
+				0x1174 0xdc 0x0
+				0x1178 0x5c 0x0
+				0x117c 0x34 0x0
+				0x1180 0xa6 0x0
+				0x1190 0x34 0x0
+				0x10d8 0x07 0x0
+				0x0e3c 0x1d 0x0
+				0x0e40 0x0c 0x0
+				0x10dc 0x00 0x0
+				0x104c 0x08 0x0
+				0x1050 0x08 0x0
+				0x1044 0xf0 0x0
+				0x11a4 0x38 0x0
+				0x10cc 0xf0 0x0
+				0x0694 0x00 0x0
+				0x0654 0x00 0x0
+				0x06a8 0x0f 0x0
+				0x0048 0x90 0x0
+				0x0620 0xc1 0x0
+				0x0388 0x77 0x0
+				0x0398 0x0b 0x0
+				0x02dc 0x05 0x0
+				0x0200 0x00 0x0
+				0x0244 0x03 0x0>;
+
+		/* no #address-cells here: cnss_pci0_iommu_region_partition's iommu-addresses
+		 * are read with pcie0's 3/2 cells (of_translate_dma_region) */
+		pcie0_rp: pcie0_rp {
+			reg = <0 0 0 0 0>;
+
+			cnss_pci: cnss_pci {
+				reg = <0 0 0 0 0>;
+				qcom,iommu-group = <&cnss_pci_iommu_group>;
+				memory-region = <&cnss_wlan_mem &cnss_pci0_iommu_region_partition>;
+
+				#address-cells = <1>;
+				#size-cells = <1>;
+
+				cnss_pci_iommu_group: cnss_pci_iommu_group {
+					qcom,iommu-msi-size = <0x1000>;
+					qcom,iommu-geometry = <0xa0000000 0x10010000>;
+					qcom,iommu-dma = "fastmap";
+					qcom,iommu-pagetable = "coherent";
+					qcom,iommu-faults = "stall-disable", "HUPCF", "no-CFRE",
+							    "non-fatal";
+				};
+
+				/* IOVA window 0xa0000000 + 0x10000000 (5.10 qcom,iommu-dma-addr-pool):
+				 * everything below and above it is reserved */
+				cnss_pci0_iommu_region_partition: cnss_pci0_iommu_region_partition {
+					iommu-addresses = <&cnss_pci 0x0 0x0 0x0 0x0 0xa0000000>,
+							  <&cnss_pci 0x0 0x0 0xb0000000 0x0 0x50000000>;
+				};
+			};
+		};
+	};
+
+	pcie0_msi: qcom,pcie0_msi@17a10040 {
+		compatible = "qcom,pci-msi";
+		msi-controller;
+		reg = <0x17a10040 0x0>;
+		qcom,msi-addr-size-exp = <20>;
+		interrupt-parent = <&intc>;
+		interrupts = <GIC_SPI 768 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 769 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 770 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 771 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 772 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 773 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 774 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 775 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 776 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 777 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 778 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 779 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 780 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 781 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 782 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 783 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 784 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 785 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 786 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 787 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 788 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 789 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 790 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 791 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 792 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 793 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 794 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 795 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 796 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 797 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 798 IRQ_TYPE_EDGE_RISING>,
+			<GIC_SPI 799 IRQ_TYPE_EDGE_RISING>;
+	};
+};
+
+/* lahaina.dtsi wlan node (5.10 values) + DT6 wlan/lahaina-qca6490-cnss.dtsi deltas */
+&wlan {
+	qcom,wlan;	/* cnss_utils/prealloc/nl/wlan_firmware_service init only with it */
+	qcom,sw-ctrl-gpio = <&tlmm 153 0>;
+	/*
+	 * No mpm_wake_set_gpios (QC 6.6 has <153>): cnss2 then calls
+	 * msm_gpio_mpm_wake_set(153), and K6 pinctrl-sm8350.c has no wake_reg/wake_bit/
+	 * intr_wakeup bits (all 0, not -1), so the call would RMW bit 0 of GPIO0's CTL
+	 * register instead (m8/review.md). 5.4/5.10 xpeng had no such property.
+	 */
+	/* no rf_clk (RPMH_RF_CLK3): QC's lahaina file copies the MTP-HSP board; xpeng's 5.4
+	 * overlay and the working 5.10 DT have none (cnss2 treats it as optional) */
+	bdf-names = "bdwlan.elf.xpeng.epa";
+
+	/* 5.4 rail voltages (5.10 lahaina-xpeng-wifi-bt.dtsi = QC 6.6 lahaina values) */
+	qcom,vdd-wlan-aon-config = <1012000 1012000 0 0 1>;
+	qcom,vdd-wlan-dig-config = <1012000 1012000 0 0 1>;
+	qcom,vdd-wlan-rfa1-config = <1900000 1952000 0 0 1>;
+	qcom,vdd-wlan-rfa2-config = <1350000 1360000 0 0 1>;
+};
+
+/* 5.4 lahaina-regulators.dtsi limits for the 1.012 V WLAN/BT rails (6.6: 1.0 V / 0.976 V).
+ * Shared with BT (same values in lahaina-xpeng-wifi-bt.dtsi). */
+&S11B {
+	regulator-max-microvolt = <1012000>;
+};
+
+&S2E {
+	regulator-max-microvolt = <1020000>;
+};

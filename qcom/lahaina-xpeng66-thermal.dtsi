@@ -1,0 +1,505 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * lahaina-xpeng66-thermal.dtsi -- xpeng 6.6 M5 thermal: cooling devices, zone fixes,
+ * thermal-engine needs. Include AFTER lahaina-xpeng-thermal-zones.dtsi and
+ * lahaina-xpeng-modem.dtsi (it edits zones/labels they define).
+ * Worklog: 6.6/port-notes/m5/thermal.md; modules: 6.6/port-notes/m5/thermal.load.
+ *
+ * 1) lahaina-thermal.dtsi (5.4/5.10 era) puts qcom,thermal-pause, qcom,limits-dcvs and
+ *    qcom,cpu-voltage-cdev UNDER &cpufreq_hw. The 5.10 QTI qcom-cpufreq-hw ran
+ *    of_platform_populate() on its node; the 6.6 one does not, so those three nodes never got a
+ *    platform device (no thermal-pause cooling devices: every &thermal_pauseNN map unbound).
+ *    Parrot 6.6 (parrot-thermal.dtsi qcom,cpu-pause) puts them straight under &soc: same here,
+ *    same labels (the zones reference them).
+ * 2) Cooling devices the 6.6 thermal-engine-v2 looks up by type (parrot-thermal.dtsi):
+ *    cpu-cluster0/1/2 (qti_cpufreq_cdev), gpu (qti_devfreq_cdev), pause-cpuN (thermal_pause).
+ * 3) qcom,cc-cooling-devices: the 6.6 cpu_voltage_cooling.c reads qcom,cluster0 / qcom,cluster1
+ *    (first CPU of each), not the binding's qcom,cpus (kept for the binding) - with qcom,cpus only
+ *    it fails "No cluster available" (-EINVAL), the 5.10 -22.
+ * 4) Zones: frequency cooling maps <NO_LIMIT NO_LIMIT> get polling-delay-passive = 10 ms as parrot
+ *    6.6 does (step_wise moves one state per evaluation; with 0 the tsens-interrupt-driven zones
+ *    moved one state per interrupt). mdmss-1/2-step merged into mdmss-1/2-usr (6.6 thermal_of
+ *    gives a sensor to the FIRST zone naming it: the -usr zones never registered), as
+ *    tools/k66/thermal-merge.py does for lahaina-thermal.dtsi.
+ * 5) Board mitigation of QTI's lahaina-thermal-overlay.dtsi (in the stock xpeng DTBO, never on
+ *    5.10): BCL (pm8350b vbat), SoC-depletion, PMIC over-temperature maps, 6.6 syntax
+ *    (THERMAL_MAX_LIMIT -> THERMAL_NO_LIMIT); parrot 6.6 has the same in parrot-thermal-overlay.dtsi.
+ *    pm8350c-bcl-lvl* (vph) stay map-less: QTI marked those zones disable-thermal-zone.
+ * 6) thermal-engine (Moto xpeng policy): battery charge-current levels and the mmi_sys_temp zones
+ *    (5.10 lahaina-xpeng-thermal-engine.dtsi, carried over unchanged).
+ */
+#include <dt-bindings/thermal/thermal_qti.h>
+
+/* ---- 1) out of &cpufreq_hw ---- */
+&cpufreq_hw {
+	/delete-node/ qcom,thermal-pause;
+	/delete-node/ qcom,limits-dcvs;
+	/delete-node/ qcom,cpu-voltage-cdev;
+};
+
+&soc {
+	qcom,cpu-pause {
+		compatible = "qcom,thermal-pause";
+
+		/* cdev type = "thermal-pause-<cpumask hex>" (driver default, as on 5.10) */
+		thermal_pause01: thermal-pause-0 {
+			qcom,cpus = <&CPU0>;
+			#cooling-cells = <2>;
+		};
+
+		thermal_pause02: thermal-pause-1 {
+			qcom,cpus = <&CPU1>;
+			#cooling-cells = <2>;
+		};
+
+		thermal_pause04: thermal-pause-2 {
+			qcom,cpus = <&CPU2>;
+			#cooling-cells = <2>;
+		};
+
+		thermal_pause08: thermal-pause-3 {
+			qcom,cpus = <&CPU3>;
+			#cooling-cells = <2>;
+		};
+
+		thermal_pause10: thermal-pause-4 {
+			qcom,cpus = <&CPU4>;
+			#cooling-cells = <2>;
+		};
+
+		thermal_pause20: thermal-pause-5 {
+			qcom,cpus = <&CPU5>;
+			#cooling-cells = <2>;
+		};
+
+		thermal_pause40: thermal-pause-6 {
+			qcom,cpus = <&CPU6>;
+			#cooling-cells = <2>;
+		};
+
+		thermal_pause80: thermal-pause-7 {
+			qcom,cpus = <&CPU7>;
+			#cooling-cells = <2>;
+		};
+
+		thermal_pause30: thermal-pause30 {
+			qcom,cpus = <&CPU4 &CPU5>;
+			#cooling-cells = <2>;
+		};
+
+		thermal_pauseC0: thermal-pauseC0 {
+			qcom,cpus = <&CPU6 &CPU7>;
+			#cooling-cells = <2>;
+		};
+
+		thermal_pauseF0: thermal-pauseF0 {
+			qcom,cpus = <&CPU4 &CPU5 &CPU6 &CPU7>;
+			#cooling-cells = <2>;
+		};
+
+		thermal_pauseFE: thermal-pauseFE {
+			qcom,cpus =
+				<&CPU1 &CPU2 &CPU3 &CPU4 &CPU5 &CPU6 &CPU7>;
+			#cooling-cells = <2>;
+		};
+
+		/* thermal-engine cooling devices (parrot-thermal.dtsi) */
+		pause-cpu0 {
+			qcom,cpus = <&CPU0>;
+			qcom,cdev-alias = "pause-cpu0";
+		};
+
+		pause-cpu1 {
+			qcom,cpus = <&CPU1>;
+			qcom,cdev-alias = "pause-cpu1";
+		};
+
+		pause-cpu2 {
+			qcom,cpus = <&CPU2>;
+			qcom,cdev-alias = "pause-cpu2";
+		};
+
+		pause-cpu3 {
+			qcom,cpus = <&CPU3>;
+			qcom,cdev-alias = "pause-cpu3";
+		};
+
+		pause-cpu4 {
+			qcom,cpus = <&CPU4>;
+			qcom,cdev-alias = "pause-cpu4";
+		};
+
+		pause-cpu5 {
+			qcom,cpus = <&CPU5>;
+			qcom,cdev-alias = "pause-cpu5";
+		};
+
+		pause-cpu6 {
+			qcom,cpus = <&CPU6>;
+			qcom,cdev-alias = "pause-cpu6";
+		};
+
+		pause-cpu7 {
+			qcom,cpus = <&CPU7>;
+			qcom,cdev-alias = "pause-cpu7";
+		};
+	};
+
+	/*
+	 * msm_lmh_dcvs: no CPU has qcom,lmh-dcvs -> only enables the LMh isense vref LDOs
+	 * (limits_isens_vref_ldo_init). The EPSS LMh throttle irqs (dcvsh0..2_int) are handled by
+	 * qcom-cpufreq-hw itself on 6.6 (thermal pressure, cpuN/dcvsh_freq_limit).
+	 */
+	qcom,limits-dcvs {
+		compatible = "qcom,msm-hw-limits";
+		isens_vref_0p8-supply = <&pm8350_l5_ao>;
+		isens-vref-0p8-settings = <880000 880000 30000>;
+		isens_vref_1p8-supply = <&pm8350c_l1_ao>;
+		isens-vref-1p8-settings = <1800000 1800000 20000>;
+	};
+
+	qcom,cpu-voltage-cdev {
+		compatible = "qcom,cc-cooling-devices";
+
+		apc1_cluster: qcom,apc1-cluster {
+			qcom,cpus = <&CPU4 &CPU7>;
+			qcom,cluster0 = <&CPU4>;
+			qcom,cluster1 = <&CPU7>;
+			#cooling-cells = <2>;
+		};
+	};
+
+	/* ---- 2) thermal-engine cooling devices ---- */
+	qcom,cpufreq-cdev {
+		compatible = "qcom,cpufreq-cdev";
+
+		cpu-cluster0 {
+			qcom,cpus = <&CPU0 &CPU1 &CPU2 &CPU3>;
+		};
+
+		cpu-cluster1 {
+			qcom,cpus = <&CPU4 &CPU5 &CPU6>;
+		};
+
+		cpu-cluster2 {
+			qcom,cpus = <&CPU7>;
+		};
+	};
+
+	qcom,devfreq-cdev {
+		compatible = "qcom,devfreq-cdev";
+		qcom,devfreq = <&msm_gpu>;
+	};
+
+	/* ---- 6) Moto sys_temp zones (front_temp, back_temp) for thermal-engine ---- */
+	sys_temp_support {
+		compatible = "mmi,sys-temp";
+		mmi,temperature-names = "front_temp",
+					"back_temp";
+		status = "ok";
+	};
+};
+
+/* 6) Moto's 7 charge-current levels (5.4 lahaina-xpeng-charger-therm-overlay): battery cdev
+ * max_state / charge_control_limit_max 0 -> 7; #cooling-cells for the pm8350b_tz map below. */
+&battery_charger {
+	qcom,thermal-mitigation = <6000000 5000000 4000000 3000000 1500000 1000000 500000>;
+	#cooling-cells = <2>;
+};
+
+&thermal_zones {
+	/* ---- 4) passive polling for frequency (NO_LIMIT range) maps, parrot 6.6 ---- */
+	cpu-1-0-usr {
+		polling-delay-passive = <10>;
+	};
+
+	cpu-1-1-usr {
+		polling-delay-passive = <10>;
+	};
+
+	cpu-1-2-usr {
+		polling-delay-passive = <10>;
+	};
+
+	cpu-1-3-usr {
+		polling-delay-passive = <10>;
+	};
+
+	cpu-1-4-usr {
+		polling-delay-passive = <10>;
+	};
+
+	cpu-1-5-usr {
+		polling-delay-passive = <10>;
+	};
+
+	gpuss-0-usr {
+		polling-delay-passive = <10>;
+	};
+
+	gpuss-1-usr {
+		polling-delay-passive = <10>;
+	};
+
+	nspss-0-usr {
+		polling-delay-passive = <10>;
+	};
+
+	nspss-1-usr {
+		polling-delay-passive = <10>;
+	};
+
+	nspss-2-usr {
+		polling-delay-passive = <10>;
+	};
+
+	ddr-usr {
+		polling-delay-passive = <10>;
+	};
+
+	/* ---- 4) mdmss-1/2-step -> mdmss-1/2-usr (modem_tj = QMI TMD "modem") ---- */
+	/delete-node/ mdmss-1-step;
+	/delete-node/ mdmss-2-step;
+
+	mdmss-1-usr {
+		trips {
+			xp_mdmss10_config: mdmss10-config {
+				temperature = <95000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+
+			xp_mdmss11_config: mdmss11-config {
+				temperature = <100000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+
+			xp_mdmss12_config: mdmss12-config {
+				temperature = <105000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			mdmss10_cdev {
+				trip = <&xp_mdmss10_config>;
+				cooling-device = <&modem_tj 1 1>;
+			};
+
+			mdmss11_cdev {
+				trip = <&xp_mdmss11_config>;
+				cooling-device = <&modem_tj 2 2>;
+			};
+
+			mdmss12_cdev {
+				trip = <&xp_mdmss12_config>;
+				cooling-device = <&modem_tj 3 3>;
+			};
+		};
+	};
+
+	mdmss-2-usr {
+		trips {
+			xp_mdmss20_config: mdmss20-config {
+				temperature = <95000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+
+			xp_mdmss21_config: mdmss21-config {
+				temperature = <100000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+
+			xp_mdmss22_config: mdmss22-config {
+				temperature = <105000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			mdmss20_cdev {
+				trip = <&xp_mdmss20_config>;
+				cooling-device = <&modem_tj 1 1>;
+			};
+
+			mdmss21_cdev {
+				trip = <&xp_mdmss21_config>;
+				cooling-device = <&modem_tj 2 2>;
+			};
+
+			mdmss22_cdev {
+				trip = <&xp_mdmss22_config>;
+				cooling-device = <&modem_tj 3 3>;
+			};
+		};
+	};
+
+	/* ---- 5) board mitigation (QTI lahaina-thermal-overlay.dtsi) ---- */
+	socd {
+		cooling-maps {
+			socd_cpu4 {
+				trip = <&socd_trip>;
+				cooling-device = <&thermal_pauseF0 1 1>;
+			};
+		};
+	};
+
+	pm8350b-bcl-lvl0 {
+		cooling-maps {
+			vbat_cpu4 {
+				trip = <&b_bcl_lvl0>;
+				cooling-device = <&thermal_pause30 1 1>;
+			};
+
+			vbat_gpu0 {
+				trip = <&b_bcl_lvl0>;
+				cooling-device = <&msm_gpu 2 2>;
+			};
+
+			vbat_cdsp0 {
+				trip = <&b_bcl_lvl0>;
+				cooling-device = <&cdsp_sw 2 2>;
+			};
+		};
+	};
+
+	pm8350b-bcl-lvl1 {
+		cooling-maps {
+			vbat_cpu6 {
+				trip = <&b_bcl_lvl1>;
+				cooling-device = <&thermal_pauseC0 1 1>;
+			};
+
+			vbat_gpu1 {
+				trip = <&b_bcl_lvl1>;
+				cooling-device = <&msm_gpu 4 4>;
+			};
+
+			vbat_cdsp1 {
+				trip = <&b_bcl_lvl1>;
+				cooling-device = <&cdsp_sw 4 4>;
+			};
+		};
+	};
+
+	pm8350b-bcl-lvl2 {
+		cooling-maps {
+			vbat_gpu2 {
+				trip = <&b_bcl_lvl2>;
+				cooling-device = <&msm_gpu THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+
+			vbat_cdsp2 {
+				trip = <&b_bcl_lvl2>;
+				cooling-device = <&cdsp_sw THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+		};
+	};
+
+	pm8350b_tz {
+		cooling-maps {
+			battery_cdev {
+				trip = <&pm8350b_trip0>;
+				cooling-device = <&battery_charger
+							THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+		};
+	};
+
+	pm8350_tz {
+		cooling-maps {
+			pm8350_gpu {
+				trip = <&pm8350_trip0>;
+				cooling-device = <&msm_gpu THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+
+			pm8350_cpu0_freq {
+				trip = <&pm8350_trip0>;
+				cooling-device = <&CPU0 THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+
+			pm8350_cpu4_freq {
+				trip = <&pm8350_trip0>;
+				cooling-device = <&CPU4 THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+
+			pm8350_cpu7_freq {
+				trip = <&pm8350_trip0>;
+				cooling-device = <&CPU7 THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+
+			pm8350_cpu1 {
+				trip = <&pm8350_trip0>;
+				cooling-device = <&thermal_pauseFE 1 1>;
+			};
+		};
+	};
+
+	pm8350c_tz {
+		cooling-maps {
+			pm8350c_mdm {
+				trip = <&pm8350c_trip0>;
+				cooling-device = <&modem_tj THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+
+			pm8350c_nsp {
+				trip = <&pm8350c_trip0>;
+				cooling-device = <&cdsp_sw THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+		};
+	};
+
+	pmr735a_tz {
+		cooling-maps {
+			pmr735a_pa {
+				trip = <&pmr735a_trip0>;
+				cooling-device = <&modem_pa_dsc THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+
+			pmr735a_pa_fr1 {
+				trip = <&pmr735a_trip0>;
+				cooling-device = <&modem_pa_fr1_dsc THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+
+			pmr735a_mmw0 {
+				trip = <&pmr735a_trip0>;
+				cooling-device = <&modem_mmw0 THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+
+			pmr735a_mmw1 {
+				trip = <&pmr735a_trip0>;
+				cooling-device = <&modem_mmw1 THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+
+			pmr735a_mmw2 {
+				trip = <&pmr735a_trip0>;
+				cooling-device = <&modem_mmw2 THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+
+			pmr735a_mmw3 {
+				trip = <&pmr735a_trip0>;
+				cooling-device = <&modem_mmw3 THERMAL_NO_LIMIT
+							THERMAL_NO_LIMIT>;
+			};
+		};
+	};
+};

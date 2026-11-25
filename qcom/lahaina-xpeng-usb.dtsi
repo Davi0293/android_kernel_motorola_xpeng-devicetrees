@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * lahaina-xpeng-usb.dtsi -- USB on 5.10: device mode in recovery, and the USB
+ * roles (cable connect/disconnect, OTG). SuperSpeed: lahaina-xpeng-usb-ss.dtsi.
+ *
+ * Roles:
+ * 5.10 UCSI looks the USB role switch up per connector, from the ucsi node's
+ * first child (ucsi_find_fwnode -> fwnode_usb_role_switch_get); 5.4 looked it
+ * up from the ucsi node itself. lahaina.dtsi keeps the 5.4 layout (port
+ * directly under qcom,ucsi), so on 5.10 the graph walk starts at the port and
+ * fails ("OF: graph: no port node found in .../qcom,ucsi/port"): UCSI never
+ * switched the dwc3 role, the controller stayed a gadget with the pull-up on
+ * through cable changes and analog-audio accessory mode, and could end up in
+ * a stale suspend (no enumeration until the role was cycled by hand).
+ * Use the 5.10 layout, as anorak.dtsi: ucsi { connector { port { endpoint } } }.
+ */
+
+&usb0 {
+	/* extcon=<&eud>: if eud is not yet probed when dwc3-msm probes, probe
+	 * fails PERMANENTLY with -EINVAL (dwc3-msm-core.c:5740 goto put_dwc3,
+	 * ret still holds -EINVAL from the absent qcom,pm-qos-latency at :5703). */
+	/delete-property/ extcon;
+	/* Moto commit 38ecf99f27fd: start device mode without UCSI. Since USB
+	 * SuperSpeed it is a fallback, 15 s after probe if nothing set a USB
+	 * role (recovery: no ADSP, so no UCSI); see dwc3_msm_force_adb_work(). */
+	qcom,force-adb-enable;
+
+	/*
+	 * dr_mode stays "otg" (lahaina-usb.dtsi): UCSI drives the role
+	 * (below); force-adb-enable above covers recovery, where no ADSP runs
+	 * UCSI. SuperSpeed PHY and redriver: lahaina-xpeng-usb-ss.dtsi.
+	 */
+};
+
+&ucsi {	/* xpeng 6.6: label instead of the /soc/qcom,pmic_glink/qcom,ucsi path (B3 D6) */
+	/* no ucsi-source-psy power supply: the battery charger's "usb" one is
+	 * the real one (drivers/usb/typec/ucsi/psy.c, "Charging rapidly" on a
+	 * 500 mA PC port with a Type-C 3.0A Rp) */
+	xpeng,no-port-psy;
+
+	/delete-node/ port;
+
+	connector {
+		port {
+			usb_port0_ucsi: endpoint {
+				remote-endpoint = <&usb_port0>;
+			};
+		};
+	};
+};
+
+&usb_port0 {
+	remote-endpoint = <&usb_port0_ucsi>;
+};
+
+/*
+ * 5.10 dwc3-msm switches the dwc3 core between gadget and xHCI through the
+ * core's own role switch (dwc3_drd_sw), which the core registers only with
+ * usb-role-switch on its node (waipio-usb.dtsi has it; lahaina's 5.4-era node
+ * does not). Without it host mode never started and dwc3-msm dereferenced
+ * the missing xHCI: OTG adapter = kernel panic.
+ */
+&usb0 {
+	/*
+	 * IOMMU on the dwc3 core, not the glue (waipio-usb.dtsi layout).
+	 * lahaina's 5.4-era node keeps iommus on the glue and makes the core
+	 * use it via linux,sysdev_is_parent; fine for the gadget, but 5.10
+	 * xhci-plat does its DMA through the core device, which then had no
+	 * IOMMU: raw physical addresses -> "Unhandled arm-smmu context fault
+	 * from a600000.ssusb" right after the xHCI starts -> panic.
+	 */
+	/delete-property/ iommus;
+	/delete-property/ qcom,iommu-dma;
+	/delete-property/ qcom,iommu-dma-addr-pool;
+	/delete-property/ dma-coherent;
+
+	dwc3@a600000 {
+		/delete-property/ linux,sysdev_is_parent;
+		iommus = <&apps_smmu 0x0 0x0>;
+		qcom,iommu-dma = "atomic";
+		qcom,iommu-dma-addr-pool = <0x90000000 0x60000000>;
+		dma-coherent;
+		usb-role-switch;
+	};
+};
+
+/*
+ * xpeng 6.6 M2 (LOS recovery adb): HS only, as the 5.10 M2 bring-up did
+ * (port-notes/m2/usb-recovery-dt.dtsi): usb_nop_phy in the SS slot, so neither
+ * the USB3/DP QMP combo PHY nor the PS5169 redriver (no 6.6 driver yet,
+ * lahaina-xpeng-usb-ss.dtsi is not included) is needed for adb. The 6.6 dwc3
+ * core calls usb_phy_init() on both PHYs whatever the speed. dr_mode stays
+ * "otg" with both role switches: the 6.6 dwc3-msm qcom,force-adb-enable
+ * fallback (kernel M2 task) starts device mode when nobody sets a role.
+ * Remove this block when lahaina-xpeng-usb-ss.dtsi is included (M3).
+ */
+&usb0 {
+	dwc3@a600000 {
+		usb-phy = <&usb2_phy0>, <&usb_nop_phy>;
+		maximum-speed = "high-speed";
+	};
+};
+
+/* as Moto 5.4 / 5.10 usb-ss: gpio81 is the redriver's orientation input, not
+ * the PHY portselect (only matters if phy-msm-ssusb-qmp is loaded) */
+&usb_qmp_dp_phy {
+	pinctrl-names = "unused";
+};

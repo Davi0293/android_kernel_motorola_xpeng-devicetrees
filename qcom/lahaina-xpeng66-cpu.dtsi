@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * lahaina-xpeng66-cpu.dtsi -- xpeng (SM8350) 6.6: WALT cycle counter + cluster LPM governor.
+ * Worklog: 6.6/port-notes/m5/cpu.md. Include from lahaina-moto-base-v2.1.dts after lahaina.dtsi.
+ *
+ * 1) WALT (sched-walt.ko, first stage). K6 kernel/sched/walt/walt.c walt_init() registers the
+ *    "walt" cpufreq governor only after walt_init_cycle_counter(), which populates /soc/walt and
+ *    waits (forever, no log) until a cycle-counter driver probes. Without this node the walt_init
+ *    kworker sleeps forever: no "walt" governor, no /proc/sys/walt, init.xpeng.rc's early-init
+ *    "write scaling_governor walt" fails with EINVAL (seen on the phone 2026-11-12).
+ *    Model: DT6 qcom/parrot-walt.dtsi. Driver: K6 kernel/sched/walt/walt_cpufreq_cycle_cntr_driver.c,
+ *    "qcom,epss" = enable reg 0x0, per-core accumulative counter at 0x3c4 + (core_id + 1) * 4,
+ *    resource N = the domain named by the CPU's qcom,freq-domain = <&cpufreq_hw N 4>.
+ *    reg = lahaina's EPSS cpufreq-hw domains (lahaina.dtsi cpufreq_hw, 0x18591000/2000/3000);
+ *    the 5.10 xpeng kernel read the same counters (K5 qcom-cpufreq-hw.c epss offsets
+ *    REG_CYCLE_CNTR 0x3c4, accumulative). The driver maps with devm_ioremap (no region
+ *    request), so sharing the ranges with qcom-cpufreq-hw is fine (parrot does the same).
+ *    Node path must be exactly /soc/walt (of_find_node_by_path) and it has no compatible, so
+ *    the default /soc populate leaves it alone until WALT populates it.
+ *
+ * 2) Cluster LPM. CPU C4 (rail-pc) is a cpuidle state of psci_idle; the cluster states
+ *    (D1 l3-wfi, D4 l3-off, E3 llcc-off/AOSS sleep from lahaina-xpeng-power.dtsi) are genpd
+ *    domain-idle-states of CLUSTER_PD (PSCI OSI, cpuidle-psci-domain, built in) -- they never
+ *    show as cpuidle states. qcom_lpm.ko (CONFIG_CPU_IDLE_GOV_QCOM_LPM=m, vendor_dlkm, as parrot)
+ *    adds the "qcom-cpu-lpm" cpuidle governor (rating 50 > menu 20) and its cluster governor,
+ *    which binds to this node (K6 drivers/cpuidle/governors/qcom-cluster-lpm.c, compatible
+ *    "qcom,lpm-cluster-dev"; optional props qcom,pred-prem-cnt, qcom,sample-invalid-time,
+ *    qcom,use-cluster-bias-timer left at the driver defaults, as parrot) and feeds the CPUs'
+ *    next wakeup to the cluster genpd (GENPD_FLAG_MIN_RESIDENCY). Model: DT6 qcom/parrot.dtsi
+ *    cluster-device. NOTE: qcom_lpm starts with sleep_disabled=1 (WFI only) until userspace
+ *    writes N to /sys/devices/system/cpu/qcom_lpm/parameters/sleep_disabled
+ *    (6.6/partitions/odm/etc/init/init.xpeng66.power.rc). Without qcom_lpm.ko this node is inert.
+ */
+
+&soc {
+	walt {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		qcom,cycle-cntr {
+			compatible = "qcom,epss";
+			reg = <0x18591000 0x1000>,
+			      <0x18592000 0x1000>,
+			      <0x18593000 0x1000>;
+			reg-names = "freq-domain0",
+				    "freq-domain1",
+				    "freq-domain2";
+		};
+	};
+
+	cluster-device {
+		compatible = "qcom,lpm-cluster-dev";
+		power-domains = <&CLUSTER_PD>;
+	};
+};

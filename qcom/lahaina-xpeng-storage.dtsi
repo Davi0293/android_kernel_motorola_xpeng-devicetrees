@@ -1,0 +1,89 @@
+/*
+ * lahaina-xpeng-storage.dtsi -- xpeng 5.10 storage: UFS, the HWKM that serves its
+ * inline encryption keys, and the DT fstab that must not be used.
+ *
+ * Like every lahaina-xpeng-*.dtsi without -overlay, it is part of the base dtb
+ * (lahaina-moto-base-v2.1.dts), not the dtbo: every label used here is in the base
+ * __symbols__, and it keeps working if ABL rejects the dtbo.
+ * History: port-notes/m2/PLAN-M2.md.
+ */
+
+&ufsphy_mem {
+	/* 5.10 lahaina.dtsi:3140 has no compatible; the board dtsi supplies it */
+	compatible = "qcom,ufs-phy-qmp-v4-lahaina";
+
+	vdda-phy-supply = <&pm8350_l5>;		/* 0.88 V, L5B */
+	vdda-pll-supply = <&pm8350_l6>;		/* 1.2 V,  L6B */
+	vdda-phy-max-microamp = <91600>;
+	vdda-pll-max-microamp = <19000>;
+
+	/* symbol clock muxes for hibern8 enter/exit (ufs_qcom_phy_set_src_clk_h8_*),
+	 * as waipio.dtsi; lahaina gcc has the same clocks, lahaina.dtsi lacks them */
+	clock-names = "ref_clk_src", "ref_aux_clk",
+		"rx_sym0_mux_clk", "rx_sym1_mux_clk", "tx_sym0_mux_clk",
+		"rx_sym0_phy_clk", "rx_sym1_phy_clk", "tx_sym0_phy_clk";
+	clocks = <&clock_rpmh RPMH_CXO_CLK>,
+		<&clock_gcc GCC_UFS_PHY_PHY_AUX_CLK>,
+		<&clock_gcc GCC_UFS_PHY_RX_SYMBOL_0_CLK_SRC>,
+		<&clock_gcc GCC_UFS_PHY_RX_SYMBOL_1_CLK_SRC>,
+		<&clock_gcc GCC_UFS_PHY_TX_SYMBOL_0_CLK_SRC>,
+		<&clock_gcc UFS_PHY_RX_SYMBOL_0_CLK>,
+		<&clock_gcc UFS_PHY_RX_SYMBOL_1_CLK>,
+		<&clock_gcc UFS_PHY_TX_SYMBOL_0_CLK>;
+
+	status = "okay";
+};
+
+&ufshc_mem {
+	/* ICE + ICE-HWKM slave, as 5.4 lahaina.dtsi / 5.10 waipio.dtsi. ufs_ice_hwkm is
+	 * read when QTI_HW_KEY_MANAGER is set (ufs-qcom-ice.c:130), as wrapped-key
+	 * encryption needs (moto-lahaina.config). */
+	/* xpeng 6.6 (B2 UFS+ICE, T8, B3 D3 monaco pattern): K6 qcom_ice takes
+	 * one "ice" window; the HWKM slave window (0x1d90000) is on &qcom_hwkm */
+	reg = <0x1d84000 0x3000>,
+	      <0x1d88000 0x8000>;
+	reg-names = "ufs_mem", "ice";
+
+	vdd-hba-supply = <&gcc_ufs_phy_gdsc>;
+	vdd-hba-fixed-regulator;		/* ignored on 5.10, harmless */
+
+	vcc-supply = <&pm8350_l7>;		/* 2.504 V init, L7B */
+	vcc-voltage-level = <2504000 2950000>;	/* ignored on 5.10 */
+	vcc-max-microamp = <800000>;
+
+	vccq-supply = <&pm8350_l9>;		/* 1.2 V, L9B */
+	vccq-max-microamp = <900000>;
+
+	qcom,vddp-ref-clk-supply = <&pm8350_l9>;
+	qcom,vddp-ref-clk-max-microamp = <100>;
+
+	qcom,vccq-parent-supply = <&pm8350_s12>;
+	qcom,vccq-parent-max-microamp = <210000>;
+
+	/* match 5.4 xpeng (and 5.10 waipio); 5.10 lahaina.dtsi says bypass */
+	qcom,iommu-dma = "fastmap";
+
+	status = "okay";
+};
+
+/*
+ * Lahaina HWKM v1 (drivers/soc/qcom/hwkm-lahaina.c, ported from 5.4): maps
+ * km_master, and ice_slave without claiming it (the UFS driver owns that range
+ * as ufs_ice_hwkm above). Needed for wrapped-key inline encryption.
+ */
+&qcom_hwkm {
+	status = "okay";
+};
+
+/*
+ * lahaina.dtsi:325-343 has /firmware/android/fstab with one NON-logical by-name/vendor
+ * entry. If init sees it, fs_mgr uses it INSTEAD of first_stage_ramdisk/fstab.qcom and
+ * first-stage mount fails on this dynamic-partitions device. 5.4 has the same node and
+ * boots, so ABL probably strips it, but do not depend on that (as 5.4 yupik-moto-base.dts:35-39).
+ */
+&firmware {
+	android {
+		/delete-node/ fstab;
+	};
+};
+

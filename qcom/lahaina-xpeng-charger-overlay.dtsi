@@ -1,0 +1,44 @@
+/*
+ * xpeng 5.10 DTBO: Moto charger stack on top of QTI's battery charger, from the
+ * 5.4 lahaina-moto-common-charger.dtsi + lahaina-xpeng-charger-therm-overlay.dtsi
+ * (xpeng values win) and the ulog node of lahaina-moto-common-overlay-base.dtsi.
+ * Drivers: mmi_charger, qti_glink_charger (OEM pmic_glink channel to the ADSP
+ * charger firmware, same protocol and code as LOS 5.4), bm_adsp_ulog and
+ * qpnp_adaptive_charge, built by tools/build-charger.sh.
+ * mmi,enable-charging-limit (65/60 %) only acts on factory builds.
+ */
+
+&soc {
+	mmi_charger: mmi,charger {
+		compatible = "mmi,mmi-charger";
+		mmi,enable-charging-limit;
+		mmi,upper-limit-capacity = <65>;
+		mmi,lower-limit-capacity = <60>;
+		mmi,heartbeat-interval = <60000>;
+		mmi,dcp-power-max = <10000>;
+		mmi,hvdcp-power-max = <20000>;
+		mmi,pd-power-max = <30000>;
+	};
+
+	qcom,pmic_glink {
+		qti_glink_charger: mmi,qti-glink-charger {
+			compatible = "mmi,qti-glink-charger";
+			mmi,df-serialnum = "SB18D10749";
+			mmi,chrg-iterm-ma = <300>;
+			mmi,fg-iterm-ma = <350>;
+			mmi,max-fv-mv = <4400>;
+			mmi,max-fcc-ma = <4000>;
+			mmi,demo-fv-mv = <4000>;
+			profile-ids-map = "107000", "SB18D10749", "38000", "SB18D22902",
+					  "107000", "SB18D35140";
+		};
+	};
+
+	qcom,pmic_glink_log {
+		bm_adsp_ulog: qcom,bm_adsp_ulog {
+			compatible = "qcom,bm-adsp-ulog";
+			categories = <0xFFBFFFFF>;
+			level = <3>;
+		};
+	};
+};

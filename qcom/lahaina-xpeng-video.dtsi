@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * lahaina-xpeng-video.dtsi -- xpeng 5.10 video (Iris2, HFI gen1 firmware vpu20_4v).
+ *
+ * The LOS 5.4 lahaina msm_vidc runs on 5.10 (tools/build-video.sh): the 5.10
+ * video-driver only speaks HFI gen2. 5.10 has no PIL, so the driver loads the
+ * firmware itself and the vidc node carries what the pil-tz-generic
+ * qcom,venus@aab0000 node (disabled in lahaina-xpeng-remoteproc.dtsi) had for it:
+ * the carveout and the TZ PAS id.
+ */
+&msm_vidc {
+	memory-region = <&pil_video_mem>;
+	qcom,pas-id = <9>;
+};

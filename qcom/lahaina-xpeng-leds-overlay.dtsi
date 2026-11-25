@@ -1,0 +1,21 @@
+/*
+ * xpeng 5.10 DTBO: the front notification/charging LED (from 5.4
+ * lahaina-moto-xpeng-overlay.dtsi), PM8350C's tri-LED red sink. Named "charging",
+ * so LineageOS's lights HAL drives it as a single-colour LED (its ueventd and the
+ * vendor policy know that name); green and blue stay off, as in 5.4. Drivers:
+ * pwm-qti-lpg and leds-qti-tri-led (vendor_dlkm).
+ */
+
+&pm8350c_rgb {
+	red {
+		label = "charging";
+	};
+
+	green {
+		status = "disabled";
+	};
+
+	blue {
+		status = "disabled";
+	};
+};

@@ -1,0 +1,156 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+/*
+ * lahaina-xpeng-fingerprint.dtsi -- fingerprint on 5.10, as in 5.4
+ * (lahaina-moto-xpeng-fps.dtsi). Drivers: tools/build-nfc-fps.sh.
+ *
+ * xpeng ships with an Egis ET5xx, an FPC1020 or a Goodix sensor, all on IRQ
+ * gpio38, reset gpio39 and PM8350C L3; the TEE drives the sensor over SPI. All
+ * three nodes stay enabled: /vendor/bin/init.oem.fingerprint2.sh loads one driver
+ * at a time and keeps the one whose HAL comes up.
+ */
+
+&tlmm {
+	xpeng_fps {
+		fp_rst_active: fp_rst_active {
+			mux {
+				pins = "gpio39";
+				function = "gpio";
+			};
+			config {
+				pins = "gpio39";
+				drive-strength = <2>;
+				bias-disable;
+				output-low;
+			};
+		};
+
+		fp_rst_suspend: fp_rst_suspend {
+			mux {
+				pins = "gpio39";
+				function = "gpio";
+			};
+			config {
+				pins = "gpio39";
+				drive-strength = <2>;
+			};
+		};
+
+		fp_int_active: fp_int_active {
+			mux {
+				pins = "gpio38";
+				function = "gpio";
+			};
+			config {
+				pins = "gpio38";
+				drive-strength = <2>;
+				bias-disable;
+				input-enable;
+			};
+		};
+
+		fp_int_suspend: fp_int_suspend {
+			mux {
+				pins = "gpio38";
+				function = "gpio";
+			};
+			config {
+				pins = "gpio38";
+				drive-strength = <2>;
+				bias-disable;
+				input-enable;
+			};
+		};
+
+		egis_rst_high: egis_rst_high {
+			mux {
+				pins = "gpio39";
+				function = "gpio";
+			};
+			config {
+				pins = "gpio39";
+				drive-strength = <8>;
+				output-high;
+				bias-pull-up;
+			};
+		};
+
+		egis_rst_low: egis_rst_low {
+			mux {
+				pins = "gpio39";
+				function = "gpio";
+			};
+			config {
+				pins = "gpio39";
+				drive-strength = <8>;
+				output-low;
+				bias-pull-down;
+			};
+		};
+
+		egis_irq_active: egis_irq_active {
+			mux {
+				pins = "gpio38";
+				function = "gpio";
+			};
+			config {
+				pins = "gpio38";
+				drive-strength = <2>;
+				bias-disable;
+				input-enable;
+			};
+		};
+	};
+};
+
+/* sensor supply: 3.008 V for Egis, 3.3 V for FPC and Goodix */
+&L3C {
+	qcom,init-voltage = <3008000>;
+	regulator-min-microvolt = <3008000>;
+	regulator-max-microvolt = <3300000>;
+};
+
+&soc {
+	fpc_fpc1020 {
+		compatible = "fpc,fpc1020";
+		status = "ok";
+		irq = <&tlmm 38 0>;
+		rst = <&tlmm 39 0>;
+		rgltr-ctrl-support;
+		fp,vdd-supply = <&L3C>;
+		fp,voltage-range = <3300000 3300000>;
+		pinctrl-names = "default", "suspend";
+		pinctrl-0 = <&fp_int_active &fp_rst_active>;
+		pinctrl-1 = <&fp_int_suspend &fp_rst_suspend>;
+	};
+
+	goodix_fingerprint {
+		compatible = "goodix,fingerprint";
+		status = "ok";
+		fp-gpio-irq = <&tlmm 38 0x00>;
+		fp-gpio-reset = <&tlmm 39 0x00>;
+		rgltr-ctrl-support;
+		fp,vdd-supply = <&L3C>;
+		fp,voltage-range = <3300000 3300000>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <38 0>;
+		interrupt-controller;
+		pinctrl-names = "default", "suspend";
+		pinctrl-0 = <&fp_int_active &fp_rst_active>;
+		pinctrl-1 = <&fp_int_suspend &fp_rst_suspend>;
+	};
+
+	et528 {
+		compatible = "fp-egistec";
+		status = "ok";
+		fp-ctrl-power;
+		egistec,gpio_irq = <&tlmm 38 0x00>;
+		egistec,gpio_reset = <&tlmm 39 0x00>;
+		vcc_fp-supply = <&L3C>;
+		egis-fp,vcc-voltage = <3008000 3008000>;
+		egis-fp,vcc-current = <100000>;
+		pinctrl-names = "egis_rst_high", "egis_rst_low", "egis_irq_active";
+		pinctrl-0 = <&egis_rst_high>;
+		pinctrl-1 = <&egis_rst_low>;
+		pinctrl-2 = <&egis_irq_active>;
+	};
+};

@@ -1,0 +1,61 @@
+/* Copyright (c) 2020, The Linux Foundation. All rights reserved.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include "carrier-channel-ids.dtsi"
+
+/*
+ * 5.10 bring-up: board identification plus a marker fragment. The 5.4
+ * xpeng overlay (lahaina-moto-xpeng-overlay.dtsi) is ported piece by piece.
+ * ABL rejects an overlay without fragments/fixups, so keep at least one
+ * label-based fragment here.
+ */
+
+/ {
+	model = "Xpeng";
+	platinfo = "Qualcomm Technologies, Inc SM8350";
+	compatible = "qcom,lahaina-Xpeng", "qcom,lahaina-moto", "qcom,lahaina";
+	qcom,msm-id = <415 0x20001>;
+	qcom,board-id = <0x41 0x9100>;
+};
+
+&chosen {
+	xpeng,overlay = "lahaina-xpeng-evb-overlay";
+};
+
+/*
+ * Moto utags (from 5.4 lahaina-moto-common-overlay.dtsi). Must stay in the
+ * overlay: ABL does not boot a base DTB that already has "mmi,utags" nodes.
+ * The vendor init.oem.hw.sh waits 10 s at early-init without them.
+ */
+&utags {
+	compatible = "mmi,utags";
+	mmi,main-utags = "/dev/block/bootdevice/by-name/utags";
+	mmi,backup-utags = "/dev/block/bootdevice/by-name/utagsBackup";
+};
+
+&hw {
+	compatible = "mmi,utags";
+	mmi,dir-name = "hw";
+	mmi,main-utags = "/dev/block/bootdevice/by-name/hw";
+};
+
+/* Audio codec side (bolero, SoundWire, wcd938x, aw882xx, card): xpeng 6.6 M9
+ * (6.6/port-notes/m9/dt.md, integrate.md). Needs lahaina-xpeng66-audio.dtsi in the base.
+ * Do NOT also include the 5.10 lahaina-xpeng-audio-overlay.dtsi. */
+#include "lahaina-xpeng66-audio-overlay.dtsi"
+#include "lahaina-xpeng-haptics-overlay.dtsi"
+#include "lahaina-xpeng-keys-overlay.dtsi"
+#include "lahaina-xpeng-charger-overlay.dtsi"
+#include "lahaina-xpeng-leds-overlay.dtsi"

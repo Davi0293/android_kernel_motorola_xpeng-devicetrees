@@ -1,0 +1,78 @@
+/*
+ * xpeng 5.10: Novatek NT36672E in-cell touch on QUP SE6 SPI
+ * (from 5.4 lahaina-xpeng-touchscreen.dtsi). Firmware is requested as
+ * <panel-supplier>_novatek_ts_fw.bin = tm_novatek_ts_fw.bin.
+ */
+&qupv3_se6_i2c {
+	status = "disabled";
+};
+
+/*
+ * From 5.4 lahaina-xpeng-touchscreen.dtsi: when the SPI controller
+ * runtime-suspends (250 ms after the last transfer) it selects the sleep
+ * state; the lahaina default leaves CS (gpio31) floating, which reads low
+ * and selects the touch IC, and the first touch after that is never
+ * signalled. Keep CS pulled up (deselected) in sleep.
+ */
+&qupv3_se6_spi_pins {
+	qupv3_se6_spi_sleep: qupv3_se6_spi_sleep {
+		mux {
+			pins = "gpio28", "gpio29", "gpio30";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio28", "gpio29", "gpio30";
+			drive-strength = <6>;
+			bias-disable;
+		};
+	};
+
+	qupv3_se6_spi_cs_sleep: qupv3_se6_spi_cs_sleep {
+		mux {
+			pins = "gpio31";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio31";
+			drive-strength = <6>;
+			bias-pull-up;
+		};
+	};
+};
+
+&qupv3_se6_spi {
+	status = "ok";
+	/*
+	 * xpeng 6.6: FIFO only. The QUP wrapper uses fastmap and is NOT io-coherent on lahaina (upstream
+	 * sm8350.dtsi has no dma-coherent on QUP/GPI; parrot's QUP is coherent, ours is not). Since 6.5 a
+	 * non-coherent DMA_FROM_DEVICE map of a small kmalloc buffer needs a bounce buffer, which fastmap
+	 * refuses ("Fastmap does not support bounce buffers") -> every touch read failed with -EIO.
+	 */
+	qcom,disable-dma;
+	pinctrl-1 = <&qupv3_se6_spi_sleep &qupv3_se6_spi_cs_sleep>;
+
+	novatek@0 {
+		compatible = "novatek,NVT-ts-spi";
+		reg = <0x0>;
+		/* reset/INT pulled up (5.4 ts_active); with the TLMM default
+		 * pull-down the first touch after chip idle loses its IRQ */
+		pinctrl-names = "default";
+		pinctrl-0 = <&ts_active>;
+		spi-max-frequency = <9600000>;
+		novatek,reset-gpio = <&tlmm 22 0x00>;
+		novatek,irq-gpio = <&tlmm 23 0x2001>;
+		novatek,def-max-resolution = <1080 2460>;
+		novatek,swrst-n8-addr = <0x03F0FE>;
+		novatek,spi-rd-fast-addr = <0x03F310>;
+		novatek,panel-supplier = "tm";
+		novatek,interpolation_cmd = /bits/ 8 <0x72 0x03>;
+		novatek,edge_cmd = /bits/ 8 <0x72 0x01 0x00>;
+		novatek,gesture-wait-pm;
+		panel = <&dsi_nt36672e_fhd_plus_144_video>;
+		status = "ok";
+		mmi,usb-charger-detection;
+		mmi,enable-gestures;
+	};
+};

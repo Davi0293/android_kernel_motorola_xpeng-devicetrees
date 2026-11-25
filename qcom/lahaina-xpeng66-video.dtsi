@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * lahaina-xpeng66-video.dtsi -- xpeng 6.6 M10 video (Iris2, HFI gen1 firmware vpu20_4v).
+ *
+ * The 6.6 video-driver (msm_video) only speaks HFI gen2 and has no lahaina platform; the signed vpu20_4v firmware
+ * speaks gen1, so 6.6 runs the LOS 5.4 msm_vidc as 5.10 did (tools/k66/build-video.sh). lahaina.dtsi in the 6.6
+ * tree does not include the stock lahaina-vidc.dtsi (5.10's did): included here. The driver loads the firmware
+ * itself (no PIL), so the vidc node carries what the disabled pil-tz-generic qcom,venus@aab0000 node had for it:
+ * the carveout and the TZ PAS id (same overrides as the 5.10 lahaina-xpeng-video.dtsi).
+ */
+#include "lahaina-vidc.dtsi"
+
+&msm_vidc {
+	memory-region = <&pil_video_mem>;
+	qcom,pas-id = <9>;
+};
+
+/*
+ * qcom,iommu-pagetable = "LLC" (outer-WBWA page-table walks) cannot be combined with a coherent walk, and lahaina's
+ * apps_smmu is dma-coherent. 5.10 arm-smmu dropped the hint silently in that case (arm_smmu_domain_get_qcom_quirks:
+ * "mutually exclusive"); 6.6 passes IO_PGTABLE_QUIRK_ARM_OUTER_WBWA on and qcom-io-pgtable-arm WARNs + fails the
+ * default domain (-ENOMEM) -> NULL domain -> BUG in iommu_set_fault_handler at msm_vidc probe (logs/6.6-m10/boot-1).
+ * Without the property the walk is coherent, as it was on 5.10.
+ */
+&msm_vidc {
+	non_secure_cb { /delete-property/ qcom,iommu-pagetable; };
+	secure_non_pixel_cb { /delete-property/ qcom,iommu-pagetable; };
+	secure_bitstream_cb { /delete-property/ qcom,iommu-pagetable; };
+	secure_pixel_cb { /delete-property/ qcom,iommu-pagetable; };
+};

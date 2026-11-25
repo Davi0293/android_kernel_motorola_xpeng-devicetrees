@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+/*
+ * lahaina-xpeng-bt-slimbus.dtsi -- LPASS SLIMbus for BT audio offload on 5.10.
+ *
+ * A2DP/SCO offload runs over SLIMbus between the ADSP (bus manager) and the
+ * QCA6490 BT core. lahaina.dtsi still describes the 5.4 msm controller (one
+ * "qcom,slim-ngd" node with the BAM inside, SPS driver). 5.10 has the upstream
+ * NGD controller (slim-qcom-ngd-ctrl: ngd@1 child, slimMMM,PPP slave nodes) on a
+ * separate qcom,bam-v1.7.0 dmaengine node, laid out as cape/diwali (the same
+ * QCA6490 on cape). Unlike cape, no LPASS "remote mem": as on 5.4 the message
+ * queues and BAM descriptor FIFOs live in DDR behind SID 0x1826, so the BAM (the
+ * bus master) and the NGD (which allocates the queues) both sit on that stream.
+ *
+ * QCA6490 = manufacturer 0x217, product 0x221 (5.4 elemental-addr 00 01 21 02
+ * 17 02): "slim217,221", device index 1. btfm_slim renames it btfmslim_slave,
+ * the codec name of the lahaina machine driver's SLIMBUS_7/8 links
+ * (qcom,wcn-bt in lahaina-xpeng-audio-overlay.dtsi).
+ */
+
+&soc {
+	slimbam: bamdma@3a84000 {
+		compatible = "qcom,bam-v1.7.0";
+		qcom,controlled-remotely;
+		reg = <0x3a84000 0x22000>;
+		reg-names = "bam";
+		num-channels = <31>;
+		interrupts = <GIC_SPI 164 IRQ_TYPE_LEVEL_HIGH>;
+		#dma-cells = <1>;
+		qcom,ee = <1>;
+		qcom,num-ees = <2>;
+		iommus = <&apps_smmu 0x1826 0x0>;
+		qcom,iommu-dma-addr-pool = <0x40000000 0xc0000000>;
+		qcom,iommu-dma = "fastmap";
+	};
+};
+
+&slim_aud {
+	compatible = "qcom,slim-ngd-v1.5.0";
+	reg = <0x3ac0000 0x2c000>;
+	reg-names = "ctrl";
+	interrupts = <GIC_SPI 163 IRQ_TYPE_LEVEL_HIGH>;
+	/delete-property/ interrupt-names;
+	dmas = <&slimbam 3>, <&slimbam 4>;
+	dma-names = "rx", "tx";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	/delete-node/ qca6490;
+
+	ngd@1 {
+		reg = <1>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		btfmslim_codec: btfmslim-driver {
+			compatible = "slim217,221";
+			reg = <1 0>;
+		};
+	};
+};

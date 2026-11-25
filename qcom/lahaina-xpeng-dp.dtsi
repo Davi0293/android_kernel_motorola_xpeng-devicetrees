@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * lahaina-xpeng-dp.dtsi -- DisplayPort over USB-C (DP alt mode) on 5.10.
+ *
+ * lahaina-xpeng-display.dtsi left sde_dp out: &fsa4480 did not exist yet, and a
+ * connector that never probes blocks msm_drm's component bind for good. The
+ * node below is 5.10 display/display/lahaina-sde.dtsi's (5nm DP PLL inside the
+ * node, catalog v420) with the clock list fixed for the 5.10 driver; Moto's 5.4 xpeng DT only set
+ * qcom,dp-aux-switch = <&fsa4480>, which it already has, and listed &sde_dp
+ * in the connectors. ext_disp comes from lahaina-xpeng-audio.dtsi. No
+ * qcom,msm_hdcp node: msm_drm is built without HDCP (tools/display-drivers
+ * config/gki_lahainadisp.conf).
+ *
+ * Path: ADSP PD stack enters DP alt mode once msm_drm's altmode client is
+ * registered (altmode-glink sends PAN_EN) -> HPD/pin assignment over the
+ * altmode glink channel -> fsa4480 routes SBU to AUX by orientation, the PS5169
+ * redriver gets DP / USB3+DP from UCSI, the QMP PHY is shared through
+ * dwc3-msm (all 4 lanes to DP releases USB SuperSpeed).
+ */
+
+&soc {
+	sde_dp: qcom,dp_display@ae90000 {
+		cell-index = <0>;
+		compatible = "qcom,dp-display";
+
+		usb-phy = <&usb_qmp_dp_phy>;
+		qcom,dp-aux-switch = <&fsa4480>;
+		qcom,ext-disp = <&ext_disp>;
+		qcom,altmode-dev = <&altmode 0>;
+		usb-controller = <&usb0>;
+
+		reg =   <0xae90000 0x0dc>,
+			<0xae90200 0x0c0>,
+			<0xae90400 0x508>,
+			<0xae91000 0x094>,
+			<0x88eaa00 0x200>,
+			<0x88ea200 0x200>,
+			<0x88ea600 0x200>,
+			<0xaf02000 0x1a0>,
+			<0x88ea000 0x200>,
+			<0x88e8000 0x20>,
+			<0x0aee1000 0x034>,
+			<0xae91400 0x094>,
+			<0xaf03000 0x8>;
+		reg-names = "dp_ahb", "dp_aux", "dp_link",
+			"dp_p0", "dp_phy", "dp_ln_tx0", "dp_ln_tx1",
+			"dp_mmss_cc", "dp_pll", "usb3_dp_com",
+			"hdcp_physical", "dp_p1", "gdsc";
+
+		interrupt-parent = <&mdss_mdp>;
+		interrupts = <12 0>;
+
+		#clock-cells = <1>;
+		/*
+		 * xpeng: clock list for the 5.10 display-drivers DP code (as
+		 * waipio-sde.dtsi), lahaina's clock IDs. The lahaina node
+		 * named no "rpmh_cxo_clk" and no "link_clk_src" (the link RCG
+		 * whose rate sets the link rate), both requested by
+		 * dp_power/dp_parser, and gave pixel_parent as
+		 * DP_PHY_PLL_VCO_DIV_CLK (5 in mdss-5nm-pll-clk.h), while the DP
+		 * PLL registers a 2-clock provider: 0 link, 1 vco_div ("Unable
+		 * to get DP pixel RCG parent: -2"). Lahaina's GCC has no primary
+		 * USB3 clkref gate, so core_usb_ref_clk_src stays on XO.
+		 */
+		clocks =  <&clock_dispcc DISP_CC_MDSS_DP_AUX_CLK>,
+			<&clock_rpmh RPMH_CXO_CLK>,
+			<&clock_rpmh RPMH_CXO_CLK>,
+			<&clock_gcc GCC_USB3_PRIM_PHY_PIPE_CLK>,
+			<&clock_dispcc DISP_CC_MDSS_DP_LINK_CLK>,
+			<&clock_dispcc DISP_CC_MDSS_DP_LINK_CLK_SRC>,
+			<&clock_dispcc DISP_CC_MDSS_DP_LINK_INTF_CLK>,
+			<&clock_dispcc DISP_CC_MDSS_DP_PIXEL_CLK_SRC>,
+			<&sde_dp 1>,
+			<&clock_dispcc DISP_CC_MDSS_DP_PIXEL1_CLK_SRC>,
+			<&clock_dispcc DISP_CC_MDSS_DP_PIXEL_CLK>,
+			<&clock_dispcc DISP_CC_MDSS_DP_PIXEL1_CLK>;
+		clock-names = "core_aux_clk", "rpmh_cxo_clk", "core_usb_ref_clk_src",
+			"core_usb_pipe_clk", "link_clk", "link_clk_src", "link_iface_clk",
+			"pixel_clk_rcg", "pixel_parent", "pixel1_clk_rcg",
+			"strm0_pixel_clk", "strm1_pixel_clk";
+
+		qcom,pll-revision = "5nm-v1";
+		qcom,phy-version = <0x420>;
+		qcom,aux-cfg0-settings = [20 00];
+		qcom,aux-cfg1-settings = [24 13];
+		qcom,aux-cfg2-settings = [28 A4];
+		qcom,aux-cfg3-settings = [2c 00];
+		qcom,aux-cfg4-settings = [30 0a];
+		qcom,aux-cfg5-settings = [34 26];
+		qcom,aux-cfg6-settings = [38 0a];
+		qcom,aux-cfg7-settings = [3c 03];
+		qcom,aux-cfg8-settings = [40 b7];
+		qcom,aux-cfg9-settings = [44 03];
+
+		qcom,max-pclk-frequency-khz = <675000>;
+
+		qcom,widebus-enable;
+		qcom,mst-enable;
+		qcom,dsc-feature-enable;
+		qcom,fec-feature-enable;
+		qcom,dsc-continuous-pps;
+
+		vdda-1p2-supply = <&L6B>;
+		vdda-0p9-supply = <&L1B>;
+		vdd_mx-supply = <&VDD_MXA_LEVEL>;
+
+		qcom,ctrl-supply-entries {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			qcom,ctrl-supply-entry@0 {
+				reg = <0>;
+				qcom,supply-name = "vdda-1p2";
+				qcom,supply-min-voltage = <1200000>;
+				qcom,supply-max-voltage = <1200000>;
+				qcom,supply-enable-load = <21700>;
+				qcom,supply-disable-load = <0>;
+			};
+		};
+
+		qcom,phy-supply-entries {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			qcom,phy-supply-entry@0 {
+				reg = <0>;
+				qcom,supply-name = "vdda-0p9";
+				qcom,supply-min-voltage = <912000>;
+				qcom,supply-max-voltage = <912000>;
+				qcom,supply-enable-load = <115000>;
+				qcom,supply-disable-load = <0>;
+			};
+		};
+
+		qcom,core-supply-entries {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			qcom,core-supply-entry@0 {
+				reg = <0>;
+				qcom,supply-name = "refgen";
+				qcom,supply-min-voltage = <0>;
+				qcom,supply-max-voltage = <0>;
+				qcom,supply-enable-load = <0>;
+				qcom,supply-disable-load = <0>;
+			};
+		};
+
+		qcom,pll-supply-entries {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			qcom,pll-supply-entry@0 {
+				reg = <0>;
+				qcom,supply-name = "vdd_mx";
+				qcom,supply-min-voltage =
+						<RPMH_REGULATOR_LEVEL_TURBO>;
+				qcom,supply-max-voltage =
+						<RPMH_REGULATOR_LEVEL_MAX>;
+				qcom,supply-enable-load = <0>;
+				qcom,supply-disable-load = <0>;
+			};
+		};
+	};
+};
+
+&mdss_mdp {
+	connectors = <&sde_rscc &sde_wb &sde_dsi &sde_dp &smmu_sde_unsec &smmu_sde_sec>;
+};

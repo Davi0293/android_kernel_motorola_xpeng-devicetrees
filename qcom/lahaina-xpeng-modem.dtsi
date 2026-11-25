@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * lahaina-xpeng-modem.dtsi -- modem (MPSS) and IPA on 5.10.
+ *
+ *  - modem_pas (qcom,lahaina-modem-pas, lahaina-xpeng-remoteproc.dtsi) is enabled. The LOS
+ *    vendor's pm-service (vendor.per_mgr) boots it by opening /dev/subsys_modem, which
+ *    xpeng_rproc_boot provides (first open boots the rproc, last close shuts it down).
+ *  - rmtfs: unchanged lahaina qcom,rmtfs_sharedmem (msm_sharedmem uio "rmtfs",
+ *    hyp-assigned to MSS) served by the vendor rmt_storage. memshare: unchanged
+ *    lahaina qcom,memshare (msm_memshare).
+ *  - IPA v4.9: the 5.10 dataipa driver (tools/build-data.sh) loads ipa_fws itself
+ *    (ipa_firmware_load(): mdt_loader + SCM PAS 0xf into memory-regions[firmware-names
+ *    index]), the same properties as waipio.dtsi's ipa_hw. The 5.4 qcom,ipa_fws PIL node
+ *    stays disabled (lahaina-xpeng-remoteproc.dtsi).
+ */
+
+&modem_pas {
+	status = "okay";
+};
+
+&soc {
+	xpeng_rproc_boot {
+		qcom,subsys-rprocs = <&modem_pas>;
+		qcom,subsys-names = "modem";
+	};
+};
+
+&ipa_hw {
+	/* lahaina has 4 SMMU CBs (ap, wlan, uc, 11ad); without this the 5.10 driver
+	 * waits for all IPA_SMMU_CB_MAX (7) before loading the FW (waipio sets 4 too) */
+	qcom,max_num_smmu_cb = <4>;
+	pas-ids = <0xf>;
+	firmware-names = "ipa_fws";
+	memory-regions = <&pil_ipa_gsi_mem>;
+	/* xpeng 6.6: TX completion by polling (6.6 dataipa reads qcom,tx-poll; waipio/bronco set it). Lahaina's
+	 * qcom,tx-napi alone takes the NAPI branch of ipa_gsi_irq_tx_notify_cb(), which never increments
+	 * xmit_eot_cnt (still true in M6 dataipa) -> UL stall after 256 packets (5.10 MODEM.md "SIM test"). */
+	qcom,tx-poll;
+};

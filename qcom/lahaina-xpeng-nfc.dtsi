@@ -1,0 +1,34 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+/*
+ * lahaina-xpeng-nfc.dtsi -- NFC on 5.10, as in 5.4 (lahaina-moto-xpeng-overlay.dtsi
+ * st21nfc@8). Driver: tools/build-nfc-fps.sh.
+ *
+ * ST21NFC on QUP se15 I2C, IRQ gpio87, reset gpio62, CLKREQ gpio63
+ * (lahaina-pinctrl's nfc_* states). st21nfc binds only where the bootloader
+ * sets /chosen mmi,nfc = "st" ("mmi,status", mmi_info).
+ */
+
+&qupv3_se15_i2c {
+	status = "ok";
+	qcom,clk-freq-out = <1000000>;
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	st21nfc@8 {
+		compatible = "st,st21nfc";
+		mmi,status = "/chosen", "mmi,nfc", "st";
+		status = "ok";
+		reg = <0x08>;
+		st,irq_gpio = <&tlmm 87 0x00>;
+		st,reset_gpio = <&tlmm 62 0x00>;
+		st,clkreq_gpio = <&tlmm 63 0x00>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <87 0>;
+		interrupt-names = "nfc_irq";
+		pinctrl-names = "nfc_active", "nfc_suspend";
+		pinctrl-0 = <&nfc_int_active &nfc_enable_active
+				&nfc_clk_req_active>;
+		pinctrl-1 = <&nfc_int_suspend &nfc_enable_suspend
+				&nfc_clk_req_suspend>;
+	};
+};

@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * lahaina-xpeng-camera.dtsi -- cameras on 5.10 with the 5.4 camera driver.
+ *
+ * The vendor CamX (Moto, LA.UM.9.14 era) needs the 5.4 camera UAPI, so the
+ * driver is the LOS 5.4 techpack built for 5.10 (tools/camera), and the DT is
+ * its 5.4 one: lahaina-xpeng-camera/ holds LOS lahaina-camera.dtsi (CPAS v580 camnoc
+ * tree as the 5.4 driver's tables expect; 5.10 camera/lahaina-camera.dtsi has a
+ * different one), the xpeng sensor overlay and the 5.4 msm-camera.h.
+ *
+ * CamX's face detection node runs on CVP (lahaina-cvp.dtsi, 5.10 msm-cvp with
+ * the PAS firmware load): without it the preview pipeline fails and the
+ * provider aborts. camcc and CVP were disabled in lahaina-xpeng-power.dtsi until
+ * their drivers were built.
+ */
+#include "lahaina-xpeng-camera/lahaina-camera.dtsi"
+#include "lahaina-xpeng-camera/lahaina-camera-sensor-mot-xpeng-overlay.dtsi"
+
+/* xpeng camera LDOs (5.4 lahaina-moto-xpeng-overlay.dtsi): Willsemi WL2866D */
+&qupv3_se13_i2c {
+	cam_pmic: wl2866d@28 {
+		compatible = "semi,wl2866d";
+		reg = <0x28>;
+
+		vin1-supply = <&S12B>;
+		vin2-supply = <&BOB>;
+
+		regulators {
+			cam_ldo1: ldo1 {
+				regulator-name = "ldo1";
+				regulator-min-microvolt = <600000>;
+				regulator-max-microvolt = <1800000>;
+			};
+
+			cam_ldo2: ldo2 {
+				regulator-name = "ldo2";
+				regulator-min-microvolt = <600000>;
+				regulator-max-microvolt = <1800000>;
+			};
+
+			cam_ldo3: ldo3 {
+				regulator-name = "ldo3";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <4300000>;
+			};
+
+			cam_ldo4: ldo4 {
+				regulator-name = "ldo4";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <4300000>;
+			};
+		};
+	};
+};
+
+/*
+ * rear flash/torch (5.4 lahaina-moto-common-overlay-base.dtsi). The 5.10
+ * leds-qti-flash fails its whole probe without each switch's channel mask, and
+ * the camera then has no LED behind its triggers (cam_flash_led_prepare -19).
+ */
+&pm8350c_flash {
+	status = "okay";
+};
+
+&pm8350c_switch0 {
+	qcom,led-mask = <9>;	/* Channels 1 & 4 */
+};
+
+&pm8350c_switch1 {
+	qcom,led-mask = <6>;	/* Channels 2 & 3 */
+};
+
+&pm8350c_switch2 {
+	qcom,led-mask = <15>;	/* All Channels */
+};

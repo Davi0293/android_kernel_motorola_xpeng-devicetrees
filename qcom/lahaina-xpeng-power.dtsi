@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * lahaina-xpeng-power.dtsi -- SoC system sleep (AOSS sleep / CX collapse) on 5.10.
+ *
+ * lahaina's 5.10 DT stops at CLUSTER_PWR_DN (l3-off, PSCI 0x41000044), so the
+ * APPS never votes for system sleep: with cpuidle the cores and the cluster power
+ * down, but qcom_sleep_stats aosd/cxsd/ddr stayed 0 over 5.4 h unplugged (98.6%
+ * suspended, still ~62 mA). 5.4 lahaina-pm.dtsi has a third cluster level,
+ * LLCC_OFF ("AOSS sleep": qcom,psci-mode 0xc34 at shift 4, is-reset, notify-rpm)
+ * = PSCI 0x4100c344, the same value as waipio.dtsi's APSS_OFF (E3); latencies are
+ * 5.4's. 5.4's notify-rpm (RPMh sleep/wake flush) is done on 5.10 by rpmh-rsc's
+ * genpd callback, apps_rsc being in CLUSTER_PD.
+ */
+
+&idle_states {	/* xpeng 6.6: label instead of the /idle-states path (B3 D6) */
+	APSS_OFF: cluster-e3 { /* E3: AOSS sleep */
+		compatible = "domain-idle-state";
+		idle-state-name = "llcc-off";
+		entry-latency-us = <3263>;
+		exit-latency-us = <6562>;
+		min-residency-us = <9987>;
+		arm,psci-suspend-param = <0x4100c344>;
+	};
+};
+
+&CLUSTER_PD {
+	domain-idle-states = <&CLUSTER_CLK_GATE &CLUSTER_PWR_DN &APSS_OFF>;
+};
+
+/*
+ * Per-subsystem sleep stats (SMEM 605-613/631) under /sys/kernel/debug/qcom_sleep_stats:
+ * soc_sleep_stats only creates the ones listed here (waipio.dtsi list; lahaina
+ * has the same subsystems). Shows which master never sleeps when aosd/cxsd stay 0.
+ */
+&soc_sleep_stats {	/* xpeng 6.6: label (B3 D6) */
+	ss-name = "modem", "adsp", "adsp_island",
+		  "cdsp", "slpi", "slpi_island",
+		  "apss";
+};
+
+/*
+ * sync_state() blockers. 5.10 drops a supplier's boot-time votes only in its
+ * sync_state(), once every DT consumer of it has probed: GCC/videocc keep their
+ * rails at max (clk_vdd_proxy_vote) and their boot clocks on (clk_sync_state),
+ * rpmh-regulator keeps its -proxy consumers (MX and MMCX at TURBO, L6 in HPM...),
+ * and the interconnect providers keep their boot bandwidth until ALL of them
+ * sync. 5.4 had timeouts instead. Seen on 5.10: 17 suppliers pending forever,
+ * CX at TURBO and XO/MX/DDR held in suspend, aosd/cxsd/ddr sleep counts 0.
+ * These consumers have no 5.10 driver here or belong to features not ported yet;
+ * re-enable them with their drivers. The QDSS (CoreSight) consumers of aopclk are
+ * in lahaina-xpeng-qdss-off.dtsi. qcedev (/dev/qce, DRM) gets qcedev-mod instead.
+ * camcc and CVP came back with the camera (lahaina-xpeng-camera.dtsi).
+ */
+/* QCOM reference camera PMICs: xpeng has a WL2866D instead (Moto 5.4 DT too) */
+/* xpeng 6.6: the SEs are nested in the QUP wrapper now (B3 G4/D6), so use
+ * the se13 label instead of /soc/i2c@a94000 paths. nq@64 (rtc6226) is no
+ * longer in lahaina.dtsi; lm3697@35 lives in lahaina-xpeng-display.dtsi,
+ * which disables it itself when it is included again (M3). */
+&qupv3_se13_i2c {
+	pm8008i@8 { status = "disabled"; };
+	pm8008i@9 { status = "disabled"; };
+	pm8008j@c { status = "disabled"; };
+	pm8008j@d { status = "disabled"; };
+};
+
+&qcom_rng {			/* no user (msm_rng) */
+	status = "disabled";
+};
+
+&qcom_crypto {		/* not built; qcedev uses the same CE */
+	status = "disabled";
+};
+
+&clock_debugcc {			/* debugcc: not built */
+	status = "disabled";
+};
+
+&pil_scm_pas {			/* 5.4 subsys-pil-tz; 5.10 PAS votes "crypto_ddr" itself */
+	status = "disabled";
+};

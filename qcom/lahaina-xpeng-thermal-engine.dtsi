@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * lahaina-xpeng-thermal-engine.dtsi -- what Moto's userspace thermal engine needs on 5.10
+ * (bronco's thermal-engine-v2 in /odm, policy /odm/etc/thermal-engine-xpeng.conf):
+ *  - the battery charge-current mitigation levels its "battery" actions select
+ *    through charge_control_limit (Moto's 5.4 lahaina-xpeng-charger-therm-overlay;
+ *    without them charge_control_limit_max is 0 and those rules are rejected);
+ *  - the mmi_sys_temp zones its sys_temp virtual sensors (FRONT_TEMP, BACK_TEMP)
+ *    are published to (Moto's 5.4 moto_therm_sys_temp.dtsi for xpeng).
+ * The physical sensors of the policy exist under their QTI names, see the conf.
+ */
+
+&battery_charger {
+	qcom,thermal-mitigation = <6000000 5000000 4000000 3000000 1500000 1000000 500000>;
+};
+
+&soc {
+	sys_temp_support {
+		compatible = "mmi,sys-temp";
+		mmi,temperature-names = "front_temp",
+					"back_temp";
+		status = "ok";
+	};
+};

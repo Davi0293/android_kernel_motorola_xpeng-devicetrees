@@ -1,0 +1,84 @@
+/*
+ * lahaina-xpeng-remoteproc.dtsi -- lahaina remoteprocs on the 5.10 remoteproc stack
+ * (option A of port-notes/m3/remoteproc-glink.md).
+ *
+ * Needs drivers/remoteproc/qcom_q6v5_pas.c with the lahaina entries
+ * (port-notes/m3/qcom_q6v5_pas-lahaina.patch). See port-notes/m3/remoteproc-glink.md.
+ *
+ * What it does:
+ *  1. AOSS QMP: adds aoss_qmp (qcom_aoss.ko, "qcom,qmp" provider for qcom_q6v5_pas) and puts
+ *     msm_qmp (qcom,qmp-mbox) in proxy mode on top of it, as waipio.dtsi:1793-1811 does.
+ *  2. Deletes the legacy qcom,pil-tz-generic nodes for mss/lpass/turing/ssc. spss, venus,
+ *     ipa_fws, evass and trustedvm are disabled (venus/ipa/evass load through their own drivers).
+ *  3. Deletes the "qcom,glink" container (glink_probe.ko needs subsys_notif, which is a
+ *     NULL stub without MSM_SUBSYSTEM_RESTART). The edges move into each remoteproc
+ *     as "glink-edge" (qcom_common.c:411), and the fastrpc rpmsg nodes come back from the 5.4 DT.
+ *  4. Adds qcom,lahaina-{adsp,cdsp,slpi,modem}-pas nodes. The values come from the 5.4 nodes,
+ *     with the 5.10 waipio layout.
+ *  5. Wires the 5.10 loaders: pmic_glink subsys-name "lpass", cdsp-loader/ssc rproc-handle.
+ */
+
+&soc {
+	/* ---- 1. AOSS QMP ------------------------------------------------------------- */
+	/* xpeng 6.6: aoss_qmp moved to lahaina.dtsi with "qcom,sm8350-aoss-qmp" (B3 D2) */
+
+	/* ---- 2./3. legacy PIL + glink container: removed in lahaina.dtsi (xpeng 6.6 M2) ---- */
+
+	/* ---- 4. remoteprocs ---------------------------------------------------------- */
+	/* xpeng 6.6 (M2): the PAS nodes adsp_pas/cdsp_pas/slpi_pas/modem_pas moved into
+	 * lahaina.dtsi (status disabled until M4). */
+};
+
+/* xpeng 6.6 M4: ADSP, CDSP, SLPI on (auto_boot is false in qcom_q6v5_pas.c: they start when the
+ * vendor asks, through xpeng_rproc_boot / sysfs). The modem follows with lahaina-xpeng-modem.dtsi. */
+&adsp_pas { status = "okay"; };
+&cdsp_pas { status = "okay"; };
+&slpi_pas { status = "okay"; };
+
+/* msm_qmp becomes a proxy on top of qcom_aoss (msm_qmp.c:1185/1242 check "qcom,qmp") */
+&qmp_aop {
+	/delete-property/ reg;
+	/delete-property/ reg-names;
+	/delete-property/ interrupts;
+	/delete-property/ interrupt-parent;
+	/delete-property/ mboxes;
+	/delete-property/ mbox-names;
+	/delete-property/ qcom,early-boot;
+	/delete-property/ priority;
+	/delete-property/ mbox-desc-offset;
+	qcom,qmp = <&aoss_qmp>;
+};
+
+/* ---- 5. 5.10 consumers ------------------------------------------------------------- */
+/* must equal the adsp ssr_name (K6 qti_pmic_glink.c:615 reads qcom,subsys-name; parrot.dtsi has "lpass") */
+&pmic_glink {
+	qcom,subsys-name = "lpass";
+};
+
+&ssc_sensors {
+	qcom,rproc-handle = <&slpi_pas>;		/* sensors_ssc.c:374 */
+};
+
+&soc {
+	/* xpeng 6.6: cdsp-loader dropped (B2 2.1), no rproc-handle fragment */
+
+
+	/* legacy /sys/kernel/boot_adsp + /sys/bus/msm_subsys + /dev/subsys_modem for the LOS vendor */
+	xpeng_rproc_boot {
+		compatible = "moto,xpeng-rproc-boot";
+		qcom,adsp-rproc = <&adsp_pas>;
+		/* xpeng 6.6 (tools/xpeng-rproc-boot-6.6): /sys/kernel/boot_cdsp and boot_slpi too; the vendor writes
+		 * them (init.qcom.rc:71, init.qti.kernel.rc:76-77). 6.6 has no cdsp-loader/sensors_ssc in use. */
+		qcom,cdsp-rproc = <&cdsp_pas>;
+		qcom,slpi-rproc = <&slpi_pas>;
+		/* the modem (qcom,subsys-rprocs/-names) is added by lahaina-xpeng-modem.dtsi:
+		 * qcom,subsys-rprocs = <&modem_pas>; qcom,subsys-names = "modem"; */
+	};
+
+	/* SPU stays off: qcom_spss.c has no lahaina compatible (see .md) */
+	qcom,spss@1880000 { status = "disabled"; };
+	qcom,venus@aab0000 { status = "disabled"; };
+	qcom,ipa_fws { status = "disabled"; };
+	qcom,evass@abb0000 { status = "disabled"; };
+	/* trustedvm: node dropped in lahaina.dtsi (B2 2.1) */
+};

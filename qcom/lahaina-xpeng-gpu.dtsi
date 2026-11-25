@@ -1,0 +1,24 @@
+/*
+ * xpeng 5.10: kgsl zap shader (A660). 5.10 kgsl_zap_shader_load()
+ * (drivers/gpu/msm/kgsl_util.c:90) needs a "zap-shader" child of the GPU node
+ * with a memory-region; the 5.4-style pil_gpu (qcom,kgsl-hyp) node is ignored.
+ * Pattern: waipio-gpu.dtsi:64. pil_gpu_mem: lahaina.dtsi:427 (0x8b51a000, 8 KiB).
+ * Include from lahaina-moto-base-v2.1.dts after lahaina-xpeng-display.dtsi.
+ */
+&msm_gpu {
+	zap-shader {
+		memory-region = <&pil_gpu_mem>;
+	};
+};
+
+/*
+ * 5.10 a6xx GMU attaches its IOMMU domain to the GMU device itself
+ * (adreno_a6xx_gmu.c iommu_attach_device(&gmu->pdev->dev)), as on waipio:
+ * put the GMU kernel stream on the node, drop the 5.4 context-bank children.
+ */
+&gmu {
+	iommus = <&kgsl_smmu 0x5 0x400>;
+	qcom,iommu-dma = "disabled";
+	/delete-node/ gmu_user;
+	/delete-node/ gmu_kernel;
+};

@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * lahaina-xpeng66-camera.dtsi -- xpeng 6.6 M11 camera (port-notes/camera/CAMERA-6.6.md).
+ *
+ * Same driver set as 5.10 (Moto's 5.4 CamX needs the 5.4 camera UAPI): tools/k66/build-camera.sh (camera,
+ * cci_intf, wl2866d) + tools/k66/build-cvp.sh (msm-cvp + synx v1 for CamX's face detection). The DT is the 5.10
+ * one (lahaina-xpeng-camera.dtsi: 5.4 lahaina-camera.dtsi + xpeng sensor overlay + WL2866D + flash masks) plus
+ * lahaina-cvp.dtsi, which the 6.6 lahaina.dtsi does not include (5.10's did).
+ *
+ * 6.6 change: icc_get(dev, src_id, dst_id) is gone (6.6 icc_get takes node names and is not exported), so the
+ * 5.4 drivers' numeric bus endpoints cannot be resolved. As the 6.6 camera-kernel/parrot DT do, every path is
+ * listed by name on the device node and the drivers use of_icc_get(dev, name):
+ *  - CPAS: the client names are the interconnect-names of the cpas node (cam_ahb) and of its
+ *    qcom,axi-port-mnoc children (cam_hf_0, cam_sf_0, cam_sf_icp); same endpoints as those children.
+ *  - CVP: the bus labels (cvp-cnoc, cvp-ddr); same endpoints as qcom,bus-master/-slave.
+ */
+#include "lahaina-cvp.dtsi"
+#include "lahaina-xpeng-camera.dtsi"
+
+&soc {
+	qcom,cam-cpas {
+		interconnect-names = "cam_ahb", "cam_hf_0", "cam_sf_0", "cam_sf_icp";
+		interconnects = <&gem_noc MASTER_APPSS_PROC &config_noc SLAVE_CAMERA_CFG>,
+				<&mmss_noc MASTER_CAMNOC_HF &mc_virt SLAVE_EBI1>,
+				<&mmss_noc MASTER_CAMNOC_SF &mc_virt SLAVE_EBI1>,
+				<&mmss_noc MASTER_CAMNOC_ICP &mc_virt SLAVE_EBI1>;
+	};
+};
+
+&msm_cvp {
+	interconnect-names = "cvp-cnoc", "cvp-ddr";
+	interconnects = <&gem_noc MASTER_APPSS_PROC &config_noc SLAVE_VENUS_CFG>,
+			<&mmss_noc MASTER_VIDEO_PROC &mc_virt SLAVE_EBI1>;
+};
+
+/*
+ * The 6.6 leds-qti-flash matches "qcom,qti-pm8350c-flash-led" (as the 6.6 pm8550.dtsi); the 5.4/5.10 pm8350c.dtsi
+ * name "qcom,pm8350c-flash-led" binds nothing -> no flash, torch or switch LEDs, CamX flash query -ENODEV.
+ * Same node layout and properties otherwise (the switch masks are set in lahaina-xpeng-camera.dtsi).
+ */
+&pm8350c_flash {
+	compatible = "qcom,qti-pm8350c-flash-led";
+};

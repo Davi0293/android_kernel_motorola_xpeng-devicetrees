@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * xpeng 6.6 M8: Bluetooth (QCA6490 "HSP", HCI over HS-UART QUP SE18 = /dev/ttyHS0).
+ * Driver: M6 bt-kernel pwr/btpower.ko (qcom,qca6490 match, 5.4 property names) +
+ * K6 msm_geni_serial.ko. Worklog: 6.6/port-notes/m8/bt.md.
+ *
+ * lahaina.dtsi bluetooth: bt_qca6490 already has BT_EN gpio65 (bt_en_sleep), SW_CTRL
+ * gpio153 and the five RPMh rails; qupv3_se18_4uart (lahaina-qupv3.dtsi) matches the
+ * parrot 6.6 HS-UART layout, is enabled in lahaina.dtsi and aliased hsuart0. This file
+ * only restores what xpeng's 5.4 kernel had on the btpower node.
+ */
+
+&bluetooth {
+	/* WL_EN: btpower waits 100 ms for AON to discharge when WLAN is off (BT_EN vs WL_EN) */
+	qcom,wl-reset-gpio = <&tlmm 64 0>;
+
+	/* 5.4 lahaina.dtsi values <min max load retention> (5.10/6.6 copy: 0.95 V aon/dig) */
+	qcom,bt-vdd-aon-config = <1012000 1012000 0 1>;
+	qcom,bt-vdd-dig-config = <1012000 1012000 0 1>;
+	qcom,bt-vdd-rfa1-config = <1900000 1952000 0 1>;
+	qcom,bt-vdd-rfa2-config = <1350000 1360000 0 1>;
+	qcom,bt-vdd-asd-config = <2800000 2800000 0 1>;
+};
+
+/*
+ * 5.4 lahaina-regulators.dtsi limit (5.10/6.6: 1.0 V). Without it the 1.012 V request
+ * above fails in regulator_set_voltage and the BT rail stays off. QC's 6.6
+ * wlan/lahaina-qca6490-cnss.dtsi asks 1.012 V on S11B (vdd-wlan-dig) too, so the
+ * Wi-Fi dtsi may carry the same override: identical value, harmless twice.
+ */
+&S11B {
+	regulator-max-microvolt = <1012000>;
+};
+
+/*
+ * 6.6 msm_geni_serial (hs) selects a "shutdown" pinctrl state when the port is closed; lahaina-qupv3.dtsi only has
+ * default/active/sleep, and the driver then calls pinctrl_select_state(NULL) from msm_geni_serial_resources_off
+ * at probe -> NULL deref (boot panic, logs/6.6-m8/boot-1). Same 4th state as parrot-qupv3.dtsi (shutdown = default).
+ */
+&qupv3_se18_4uart {
+	pinctrl-names = "default", "active", "sleep", "shutdown";
+	pinctrl-3 = <&qupv3_se18_default_cts>,
+		<&qupv3_se18_default_rtsrx>, <&qupv3_se18_default_tx>;
+};
+
+/*
+ * 6.6 sleep state of the BT UART: RX (gpio71) as a GPIO, as parrot-qupv3.dtsi (qupv3_se11_default_rx in pinctrl-2).
+ * gpio71 is also the UART wake IRQ (hs_uart_wakeup, PDC 134). pinctrl-msm masks a pin's GPIO IRQ for as long as the
+ * pin is muxed to a non-GPIO function (disabled_for_mux). lahaina's 5.4-era sleep state kept RX on the qup18
+ * function, so in runtime suspend the wake IRQ was wake-armed but disabled with an edge latched: every system
+ * suspend then enabled it (IRQCHIP_ENABLE_WAKEUP_ON_SUSPEND), replayed the edge (GIC retrigger) and woke up at once
+ * ("Resume caused by IRQ .. hs_uart_wakeup"): the phone never stayed suspended. CTS/RTS/TX keep the qup function.
+ */
+&tlmm {
+	xpeng66_se18_sleep_cts: xpeng66_se18_sleep_cts {
+		mux {
+			pins = "gpio68";
+			function = "qup18";
+		};
+
+		config {
+			pins = "gpio68";
+			drive-strength = <2>;
+			bias-disable;
+		};
+	};
+
+	xpeng66_se18_sleep_rx: xpeng66_se18_sleep_rx {
+		mux {
+			pins = "gpio71";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio71";
+			drive-strength = <2>;
+			bias-pull-down;
+		};
+	};
+};
+
+&qupv3_se18_4uart {
+	pinctrl-2 = <&xpeng66_se18_sleep_cts>, <&qupv3_se18_rts>,
+		<&qupv3_se18_tx>, <&xpeng66_se18_sleep_rx>;
+};

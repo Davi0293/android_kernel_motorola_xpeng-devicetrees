@@ -1,0 +1,14 @@
+/*
+ * lahaina-xpeng-qseecom.dtsi -- xpeng 5.10: qseecom (the TrustZone app loader).
+ */
+
+/*
+ * The 5.10 qseecom driver registers its heaps with the SHM bridge
+ * through these phandle properties (qseecom.c qseecom_register_heap_shmbridge);
+ * the 5.4-era lahaina node only has memory-region.
+ */
+&qcom_qseecom {
+	qseecom_mem = <&qseecom_mem>;
+	qseecom_ta_mem = <&qseecom_ta_mem>;
+	user_contig_mem = <&user_contig_mem>;
+};
