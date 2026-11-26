@@ -187,6 +187,8 @@
 #include "lahaina-xpeng66-usb-ss.dtsi"
 /* M12 DP alt mode: 5.10 sde_dp (+ 6.6 link_parent clock), FSA4480 AUX, altmode-glink, PS5169 lanes */
 #include "lahaina-xpeng66-dp.dtsi"
+/* display VBIF QoS remap tables in the 6.6 SDE layout (the lahaina ones were rejected at boot) */
+#include "lahaina-xpeng66-sde-qos.dtsi"
 /* M12 fingerprint: 5.10/5.4 nodes for the three side-key sensors (Egis/FPC/Goodix), used as is */
 #include "lahaina-xpeng-fingerprint.dtsi"
 
