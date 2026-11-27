@@ -126,12 +126,12 @@
 		 * DRV (5.10 qcom,drv-supported): the ADSP ("lpass" SSR name, rpmsg pcie_drv)
 		 * keeps the link in L1ss while the APSS sleeps; without it the QCA6490 takes
 		 * WOW_REASON_PAGE_FAULT in suspend and WAKE# aborts every suspend.
-		 * L1ss sleep: 5.10 final runs <0> (lahaina-v2.1, ~16.7 mA overnight with
-		 * Wi-Fi) once global_int got IRQ_DISABLE_UNLAZY. Bring-up keeps it off (<1>,
-		 * the 5.10 "stable, XO stays on" setting); switch to <0> at the power pass.
+		 * L1ss sleep: <0> as 5.10 final (lahaina-v2.1, ~16.7 mA overnight with
+		 * Wi-Fi), safe since global_int got IRQ_DISABLE_UNLAZY. With <1> (the
+		 * bring-up setting) gcc_pcie_0_clkref_en stays on in suspend and holds XO.
 		 */
 		qcom,drv-name = "lpass";
-		qcom,l1ss-sleep-disable = <1>;
+		qcom,l1ss-sleep-disable = <0>;
 		qcom,drv-l1ss-timeout-us = <5000>;
 		qcom,aux-clk-freq = <20>;	/* 19.2 MHz (5.10 qcom,use-19p2mhz-aux-clk) */
 		qcom,no-l0s-supported;
