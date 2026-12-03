@@ -1,0 +1,11 @@
+/*
+ * xpeng 6.6 EXPERIMENT: the normal board overlay + GPU step table gpu840l2 (lahaina-xpeng66-gpu840l2.dtsi,
+ * 6.6/port-notes/gpu/GPU-900-6.6.md). pack-xpeng66.sh DTBO=lahaina-xpeng-evb-gpu840l2-dcc-overlay.dtbo.
+ */
+#include "lahaina-xpeng-evb-overlay.dts"
+#include <dt-bindings/regulator/qcom,rpmh-regulator-levels.h>
+#include "lahaina-xpeng66-gpu840l2.dtsi"
+
+&{/soc/qcom,cc-debug} {	/* test only: debugcc-lahaina.ko measures clocks */
+	status = "okay";
+};
