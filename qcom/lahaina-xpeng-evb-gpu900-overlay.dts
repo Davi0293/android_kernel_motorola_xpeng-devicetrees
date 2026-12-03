@@ -1,0 +1,7 @@
+/*
+ * xpeng 6.6 EXPERIMENT: the normal board overlay + a 900 MHz GPU step (lahaina-xpeng66-gpu900.dtsi,
+ * 6.6/port-notes/gpu/GPU-900-6.6.md). pack-xpeng66.sh DTBO=lahaina-xpeng-evb-gpu900-overlay.dtbo.
+ */
+#include "lahaina-xpeng-evb-overlay.dts"
+#include <dt-bindings/regulator/qcom,rpmh-regulator-levels.h>
+#include "lahaina-xpeng66-gpu900.dtsi"
