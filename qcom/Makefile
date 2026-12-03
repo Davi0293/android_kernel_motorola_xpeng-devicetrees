@@ -285,8 +285,9 @@ LAHAINA_BASE_DTB += lahaina-moto-base-v2.1.dtb
 
 LAHAINA_BOARDS += \
 		lahaina-xpeng-evb-overlay.dtbo
-# EXPERIMENT: + 900 MHz GPU step (lahaina-xpeng66-gpu900.dtsi); not packed unless pack-xpeng66.sh DTBO=...
-LAHAINA_BOARDS += lahaina-xpeng-evb-gpu900-overlay.dtbo
+# EXPERIMENT: GPU step tables (tools/k66/gpu/gen-gpu-dtsi.py); not packed unless pack-xpeng66.sh DTBO=...
+LAHAINA_BOARDS += lahaina-xpeng-evb-gpu900-overlay.dtbo lahaina-xpeng-evb-gpu900b-overlay.dtbo \
+	lahaina-xpeng-evb-gpu840l2-overlay.dtbo
 
 lahaina-dtb-$(CONFIG_ARCH_LAHAINA) += \
 	$(call add-overlays, $(LAHAINA_BOARDS),$(LAHAINA_BASE_DTB))
