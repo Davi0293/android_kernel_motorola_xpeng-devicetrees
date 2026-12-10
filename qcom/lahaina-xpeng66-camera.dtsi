@@ -41,3 +41,18 @@
 &pm8350c_flash {
 	compatible = "qcom,qti-pm8350c-flash-led";
 };
+
+/*
+ * Torch strength (port-notes/camera/TORCH-STRENGTH-6.6.md): the camera module scales the torch current (CamX asks
+ * 60 mA per LED). The torch channels the camera uses get the PMIC's 5 mA current step instead of 12.5 mA, so that
+ * scaling has 12 steps up to 60 mA instead of 5, down to 5 mA. The 5 mA step covers up to 640 mA (leds-qti-flash
+ * IRES_5P0_MAX_CURR_MA), above the torch limit of 500. Pre-flash (150 mA here) is still exact; the flash channels
+ * (main flash) keep 12.5 mA.
+ */
+&pm8350c_torch0 {
+	qcom,ires-ua = <5000>;
+};
+
+&pm8350c_torch1 {
+	qcom,ires-ua = <5000>;
+};
