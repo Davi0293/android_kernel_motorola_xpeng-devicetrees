@@ -1,15 +1,4 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
-/*
- * xpeng 6.6 M9: the three Elite-techpack DT binding headers, carried in the DT tree.
- *
- * lahaina-xpeng-audio{,-overlay}.dtsi (5.10) #include them as <dt-bindings/...>, but K6
- * include/dt-bindings has none of them and the kbuild dtc include path is only
- * K6 scripts/dtc/include-prefixes + $(objtree)/include. Values = K5 / tools/audio-hybrid
- * include/dt-bindings (md5 identical, i.e. what the 6.6 techpack modules are built with).
- * NOT the AudioReach audio-kernel include/bindings/qcom,lpass-cdc-clk-rsc.h (NPL ids differ).
- * Same include guards as the real headers: whichever comes first wins, no redefinitions.
- * Named .dtsi so the Kleaf kernel_dtstree glob (dtsi files under qcom/) ships it too.
- */
 
 /* ---- = dt-bindings/clock/qcom,audio-ext-clk.h (verbatim) ---- */
 /* SPDX-License-Identifier: GPL-2.0-only */

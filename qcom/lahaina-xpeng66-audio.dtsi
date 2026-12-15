@@ -1,30 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/*
- * xpeng 6.6 M9: audio BASE nodes (Elite/APR ADSP firmware ADSP.HT.5.5, not AudioReach).
- * Worklog: 6.6/port-notes/m9/dt.md (sources/decisions: m9/research.md RESULT sec.4).
- *
- * Why 5.x DT and not a parrot 6.6 one: lahaina's ADSP speaks APR (q6core/q6afe/q6asm/
- * q6adm); the 6.6 audio DT (audio/parrot-audio*.dtsi, waipio-lpi) is AudioReach (spf_core,
- * gpr, lpass-cdc) and binds drivers that cannot talk to this firmware. The 6.6 kernel runs
- * the 5.4-era techpack (tools/audio-hybrid + tools/k66/patches/audio-hybrid), whose drivers
- * parse exactly the 5.10 xpeng DT -> 6.6 has no answer here, the 5.10 DT is reused.
- *
- * = 5.10 lahaina-xpeng-audio.dtsi (copied below verbatim, body unchanged) except:
- *   - its <dt-bindings/clock/qcom,audio-ext-clk.h> include -> lahaina-xpeng66-audio-defs.dtsi
- *     (K6 has none of the 3 techpack binding headers);
- *   - + lahaina-xpeng-bt-slimbus.dtsi (5.10, unchanged: NGD v1.5.0 + slimbam on SID 0x1826,
- *     K6 qcom-ngd-ctrl / bam_dma parse it as 5.10 upstream did; no slimbus_remote_mem on
- *     lahaina, no qcom,wait_for_adsp_up = 5.10 behaviour);
- *   - 6.6 section at the end.
- * Codec side (bolero macros, SoundWire, wcd938x, aw882xx, card routing) is in the DTBO:
- * lahaina-xpeng66-audio-overlay.dtsi. Use these two INSTEAD of the 5.10
- * lahaina-xpeng-audio.dtsi / lahaina-xpeng-audio-overlay.dtsi (do not include both).
- *
- * SMMU: msm_audio_ion SID 0x1801 (mask 0; qcom,smmu-sid-mask 0xf puts SID 1 in IOVA bits
- * 32+ for the ADSP), slimbam + slim NGD 0x1826 (same SID -> one iommu group, as 5.10). No
- * other APPS-side audio bank: AFE/codec DMA is done by the ADSP itself. Non-coherent (no
- * dma-coherent, unlike waipio-audio.dtsi: lahaina LPASS is not IO-coherent).
- */
 #include "lahaina-xpeng66-audio-defs.dtsi"
 
 /* ===================== 5.10 lahaina-xpeng-audio.dtsi (verbatim) ===================== */
@@ -248,7 +222,6 @@
 		reg = <0x42>;
 	};
 };
-
 
 /*
  * xpeng 5.10: external display audio codec. 5.4 got it from display

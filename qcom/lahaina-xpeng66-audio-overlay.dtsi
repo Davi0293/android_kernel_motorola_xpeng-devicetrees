@@ -1,37 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/*
- * xpeng 6.6 M9: audio DTBO part (codec side): bolero (va/tx/rx/wsa macros), 3 SoundWire
- * masters, wcd938x (+ MBHC, USB-C analog via FSA4480 on SE13), PM8350B swr-haptics slave,
- * LPI TLMM pin states, aw882xx PA on SE13 (PRI MI2S), card "lahaina-xpeng-snd-card".
- * Include from lahaina-xpeng-evb-overlay.dts; the base needs lahaina-xpeng66-audio.dtsi.
- * Worklog: 6.6/port-notes/m9/dt.md.
- *
- * = 5.10 lahaina-xpeng-audio-overlay.dtsi (copied verbatim below) except, marked "xpeng66":
- *   - its 3 techpack <dt-bindings/...> includes -> lahaina-xpeng66-audio-defs.dtsi;
- *   - qcom,tlmm-pins of the 6 LPI msm-cdc-pinctrl nodes only with XPENG66_AUDIO_TLMM_WAKE:
- *     the 5.4 msm-cdc-pinctrl hands these TLMM pins to msm_gpio_mpm_wake_set() (machine/
- *     rx/wsa probe: false; tx/va macro on SWR clock off: true). K6 pinctrl-sm8350.c has no
- *     wake_reg/wake_bit (zero-filled, not -1), so for gpio169..180 that call does
- *     RMW of bit 0 of the GPIO0 CTL register (tile base + 0) = gpio0 pull config, every
- *     TX SWR clock stop. 5.10 pinctrl-lahaina.c: wake_reg 0xCB004, bits 169:4 172:5 174:6
- *     175:7 177:8 179:9 180:10. Define XPENG66_AUDIO_TLMM_WAKE once K6 pinctrl-sm8350.c
- *     carries those (request in m9/dt.md). Without it: no TLMM wake routing of the LPI SWR
- *     data pins (TX SWR wake still has its own PDC line 130, swr_wake_irq).
- *   - aw882xx: pinctrl "default" = the aw882xx_reset_default/irq_default states that 5.10
- *     defined but never referenced (gpio15 out-high, gpio14 pull-up for its falling-edge
- *     IRQ); the driver selects no state itself.
- * Every pinctrl state a driver selects exists: msm-cdc-pinctrl needs aud_active+aud_sleep
- * (aud_alt_active optional, NULL-checked) - present in all 10 nodes; the machine driver,
- * bolero macros, swr-mstr, lpi, wcd938x and aw882xx select no named state of their own;
- * SE13 i2c default/sleep come from lahaina-qupv3.dtsi.
- * IRQ types: swr_master_irq is requested IRQF_TRIGGER_RISING by the driver (overrides the DT
- * LEVEL_HIGH, as on 5.10); swr_wake_irq PDC 130 level-high; aw882xx falling edge on gpio14.
- * No SW resend of edge-on-level involved.
- *
- * Bring-up switch XPENG66_AUDIO_BRINGUP_MIN (end of file): card without the late codecs
- * (BT SLIMbus btfmslim_slave, PM8350B swr-haptics, DP msm-ext-disp codec), for a first boot
- * where slim-qcom-ngd-ctrl / qcom-hv-haptics / msm_ext_display are not loaded yet.
- */
 /* #define XPENG66_AUDIO_TLMM_WAKE */
 /* #define XPENG66_AUDIO_BRINGUP_MIN */
 #include "lahaina-xpeng66-audio-defs.dtsi"
@@ -617,7 +584,6 @@
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  */
-
 
 &tlmm {
 	aw882xx_reset_default: aw882xx_reset_default {

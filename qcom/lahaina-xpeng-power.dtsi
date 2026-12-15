@@ -52,10 +52,6 @@
  * camcc and CVP came back with the camera (lahaina-xpeng-camera.dtsi).
  */
 /* QCOM reference camera PMICs: xpeng has a WL2866D instead (Moto 5.4 DT too) */
-/* xpeng 6.6: the SEs are nested in the QUP wrapper now (B3 G4/D6), so use
- * the se13 label instead of /soc/i2c@a94000 paths. nq@64 (rtc6226) is no
- * longer in lahaina.dtsi; lm3697@35 lives in lahaina-xpeng-display.dtsi,
- * which disables it itself when it is included again (M3). */
 &qupv3_se13_i2c {
 	pm8008i@8 { status = "disabled"; };
 	pm8008i@9 { status = "disabled"; };

@@ -84,16 +84,6 @@
 	};
 };
 
-/*
- * xpeng 6.6 M2 (LOS recovery adb): HS only, as the 5.10 M2 bring-up did
- * (port-notes/m2/usb-recovery-dt.dtsi): usb_nop_phy in the SS slot, so neither
- * the USB3/DP QMP combo PHY nor the PS5169 redriver (no 6.6 driver yet,
- * lahaina-xpeng-usb-ss.dtsi is not included) is needed for adb. The 6.6 dwc3
- * core calls usb_phy_init() on both PHYs whatever the speed. dr_mode stays
- * "otg" with both role switches: the 6.6 dwc3-msm qcom,force-adb-enable
- * fallback (kernel M2 task) starts device mode when nobody sets a role.
- * Remove this block when lahaina-xpeng-usb-ss.dtsi is included (M3).
- */
 &usb0 {
 	dwc3@a600000 {
 		usb-phy = <&usb2_phy0>, <&usb_nop_phy>;

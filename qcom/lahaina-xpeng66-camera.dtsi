@@ -1,19 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/*
- * lahaina-xpeng66-camera.dtsi -- xpeng 6.6 M11 camera (port-notes/camera/CAMERA-6.6.md).
- *
- * Same driver set as 5.10 (Moto's 5.4 CamX needs the 5.4 camera UAPI): tools/k66/build-camera.sh (camera,
- * cci_intf, wl2866d) + tools/k66/build-cvp.sh (msm-cvp + synx v1 for CamX's face detection). The DT is the 5.10
- * one (lahaina-xpeng-camera.dtsi: 5.4 lahaina-camera.dtsi + xpeng sensor overlay + WL2866D + flash masks) plus
- * lahaina-cvp.dtsi, which the 6.6 lahaina.dtsi does not include (5.10's did).
- *
- * 6.6 change: icc_get(dev, src_id, dst_id) is gone (6.6 icc_get takes node names and is not exported), so the
- * 5.4 drivers' numeric bus endpoints cannot be resolved. As the 6.6 camera-kernel/parrot DT do, every path is
- * listed by name on the device node and the drivers use of_icc_get(dev, name):
- *  - CPAS: the client names are the interconnect-names of the cpas node (cam_ahb) and of its
- *    qcom,axi-port-mnoc children (cam_hf_0, cam_sf_0, cam_sf_icp); same endpoints as those children.
- *  - CVP: the bus labels (cvp-cnoc, cvp-ddr); same endpoints as qcom,bus-master/-slave.
- */
 #include "lahaina-cvp.dtsi"
 #include "lahaina-xpeng-camera.dtsi"
 
@@ -42,13 +27,6 @@
 	compatible = "qcom,qti-pm8350c-flash-led";
 };
 
-/*
- * Torch strength (port-notes/camera/TORCH-STRENGTH-6.6.md): the camera module scales the torch current (CamX asks
- * 60 mA per LED). The torch channels the camera uses get the PMIC's 5 mA current step instead of 12.5 mA, so that
- * scaling has 12 steps up to 60 mA instead of 5, down to 5 mA. The 5 mA step covers up to 640 mA (leds-qti-flash
- * IRES_5P0_MAX_CURR_MA), above the torch limit of 500. Pre-flash (150 mA here) is still exact; the flash channels
- * (main flash) keep 12.5 mA.
- */
 &pm8350c_torch0 {
 	qcom,ires-ua = <5000>;
 };

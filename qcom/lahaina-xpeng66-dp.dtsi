@@ -1,16 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/*
- * lahaina-xpeng66-dp.dtsi -- xpeng 6.6 M12: DisplayPort over USB-C (DP alt mode).
- *
- * The 5.10 node (lahaina-xpeng-dp.dtsi: lahaina-sde.dtsi's sde_dp, 5nm DP PLL, catalog v420, clock
- * list fixed for the newer DP driver, &fsa4480 AUX switch, altmode-glink client, sde_dp in the
- * mdss_mdp connectors) is used as is, with one 6.6 change taken from parrot-sde.dtsi: the 6.6 DP
- * driver takes an optional "link_parent" clock (the DP PLL link output, <&sde_dp 0>). With it,
- * dp_power re-parents the link RCG to the PLL before each link enable and every DP rate is handed
- * to the clock framework in Hz (pll->clk_factor 1000); without it the rates stay in kHz. lahaina's
- * 6.6 dispcc uses clk_byte2_ops for the link RCG like parrot, and its vdd rate limits are in Hz.
- * Needs: &fsa4480 / &ext_disp (lahaina-xpeng66-audio.dtsi), &redriver (lahaina-xpeng66-usb-ss.dtsi).
- */
 
 #include "lahaina-xpeng-dp.dtsi"
 

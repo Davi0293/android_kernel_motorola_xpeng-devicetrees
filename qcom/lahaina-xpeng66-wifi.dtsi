@@ -1,20 +1,3 @@
-/*
- * xpeng 6.6 M8: Wi-Fi (QCA6490 "HSP" on PCIe0). Worklog 6.6/port-notes/m8/wifi.md.
- *
- * - pcie0 + pcie0_msi in the 6.6 pci-msm format (K6 drivers/pci/controller/pci-msm.c parser,
- *   DT6 ravelin-pcie.dtsi layout), lahaina values from the 5.10 lahaina-pcie.dtsi +
- *   lahaina-v2.1.dtsi (v2.1 PHY sequence) + lahaina-xpeng-wifi-bt.dtsi (bw-scale triplets).
- *   lahaina-pcie.dtsi (5.10 format) stays NOT included: it defines the same labels.
- *   pcie1 (wil6210 11ad, dropped) is not created.
- * - cnss_pci (pcie0_rp child) and the wlan overrides from DT6 wlan/lahaina-qca6490-cnss.dtsi
- *   (QC 6.6 lahaina; that file is a dtbo fragment that re-creates the wlan node, so it cannot be
- *   included next to lahaina.dtsi's wlan node): 6.6 cnss2 reads the IOVA window from the child named
- *   cnss_pci0_iommu_region_partition (iommu-addresses, K >= 6.5), not qcom,iommu-dma-addr-pool.
- *   qcom,same-dt-multi-dev is left out: the firmware sits in /vendor/firmware_mnt/image
- *   without a qca6490/ dir (5.10 behaviour, no prefix).
- * - bdf-names replaces the 5.10 Moto BDF table in cnss2 qmi.c: 6.6 cnss2
- *   cnss_get_bdf_filename_from_dt() feeds it to the ELF BDF download (xpeng = "all"/epa).
- */
 
 &soc {
 	pcie0: qcom,pcie@1c00000 {
@@ -122,15 +105,7 @@
 			<0x100 &apps_smmu 0x1c01 0x1>;
 
 		qcom,boot-option = <0x1>;	/* cnss2 enumerates */
-		/*
-		 * DRV (5.10 qcom,drv-supported): the ADSP ("lpass" SSR name, rpmsg pcie_drv)
-		 * keeps the link in L1ss while the APSS sleeps; without it the QCA6490 takes
-		 * WOW_REASON_PAGE_FAULT in suspend and WAKE# aborts every suspend.
-		 * L1ss sleep: <0> as 5.10 final (lahaina-v2.1, ~16.7 mA overnight with
-		 * Wi-Fi), safe since global_int got IRQ_DISABLE_UNLAZY. With <1> (the
-		 * bring-up setting) gcc_pcie_0_clkref_en stays on in suspend and holds XO.
-		 */
-		qcom,drv-name = "lpass";
+				qcom,drv-name = "lpass";
 		qcom,l1ss-sleep-disable = <0>;
 		qcom,drv-l1ss-timeout-us = <5000>;
 		qcom,aux-clk-freq = <20>;	/* 19.2 MHz (5.10 qcom,use-19p2mhz-aux-clk) */
@@ -293,17 +268,10 @@
 	};
 };
 
-/* lahaina.dtsi wlan node (5.10 values) + DT6 wlan/lahaina-qca6490-cnss.dtsi deltas */
 &wlan {
 	qcom,wlan;	/* cnss_utils/prealloc/nl/wlan_firmware_service init only with it */
 	qcom,sw-ctrl-gpio = <&tlmm 153 0>;
-	/*
-	 * No mpm_wake_set_gpios (QC 6.6 has <153>): cnss2 then calls
-	 * msm_gpio_mpm_wake_set(153), and K6 pinctrl-sm8350.c has no wake_reg/wake_bit/
-	 * intr_wakeup bits (all 0, not -1), so the call would RMW bit 0 of GPIO0's CTL
-	 * register instead (m8/review.md). 5.4/5.10 xpeng had no such property.
-	 */
-	/* no rf_clk (RPMH_RF_CLK3): QC's lahaina file copies the MTP-HSP board; xpeng's 5.4
+		/* no rf_clk (RPMH_RF_CLK3): QC's lahaina file copies the MTP-HSP board; xpeng's 5.4
 	 * overlay and the working 5.10 DT have none (cnss2 treats it as optional) */
 	bdf-names = "bdwlan.elf.xpeng.epa";
 

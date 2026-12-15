@@ -1,16 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/*
- * lahaina-xpeng66-sde-qos.dtsi -- xpeng 6.6: VBIF QoS remap tables in the 6.6 SDE format.
- *
- * display/lahaina-sde-common.dtsi still carries the 5.x tables: one row of 8 entries per client. The 6.6 SDE
- * catalog (_sde_vbif_populate_qos_parsing) wants 2 * vbif_qos_nlvl entries per DDR type (nlvl = 8 on everything
- * after MSM8998), with the number of DDR types taken from qcom,sde-ddr-type (absent on lahaina: 1). With 8 entries it
- * logged "invalid qos table for client:0..3" at boot and dropped all four tables (rt, nrt, cwb, lutdma), so the
- * display's real-time reads ran without their VBIF priority remap, and the display underran under load (one-frame
- * colour flashes with the hardware composer, 6.6/port-notes/display/HWC-FLICKER-6.6.md).
- * One row of 16: lahaina's 8 levels, then the same 8 again (parrot-sde-common.dtsi's layout for each DDR type).
- * qcom,sde-ddr-type stays unset on purpose: it would make every per-DDR table (danger/safe/creq LUTs) two rows.
- */
 
 &mdss_mdp {
 	qcom,sde-vbif-qos-rt-remap = <3 3 4 4 5 5 6 6 3 3 4 4 5 5 6 6>;

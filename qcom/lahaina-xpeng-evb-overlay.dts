@@ -15,13 +15,6 @@
 
 #include "carrier-channel-ids.dtsi"
 
-/*
- * 5.10 bring-up: board identification plus a marker fragment. The 5.4
- * xpeng overlay (lahaina-moto-xpeng-overlay.dtsi) is ported piece by piece.
- * ABL rejects an overlay without fragments/fixups, so keep at least one
- * label-based fragment here.
- */
-
 / {
 	model = "Xpeng";
 	platinfo = "Qualcomm Technologies, Inc SM8350";
@@ -51,9 +44,6 @@
 	mmi,main-utags = "/dev/block/bootdevice/by-name/hw";
 };
 
-/* Audio codec side (bolero, SoundWire, wcd938x, aw882xx, card): xpeng 6.6 M9
- * (6.6/port-notes/m9/dt.md, integrate.md). Needs lahaina-xpeng66-audio.dtsi in the base.
- * Do NOT also include the 5.10 lahaina-xpeng-audio-overlay.dtsi. */
 #include "lahaina-xpeng66-audio-overlay.dtsi"
 #include "lahaina-xpeng-haptics-overlay.dtsi"
 #include "lahaina-xpeng-keys-overlay.dtsi"

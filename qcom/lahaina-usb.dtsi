@@ -56,7 +56,7 @@
 
 		qcom,usb-charger = <&battery_charger>;
 
-		/* xpeng 6.6 (B2 2.6, periph T8): supplier link to the SMMU as on parrot */
+		/* Ensure apps_smmu probes before dwc3-msm */
 		dummy-supply = <&apps_smmu>;
 
 		dwc3@a600000 {
@@ -76,6 +76,7 @@
 			tx-fifo-resize;
 			maximum-speed = "super-speed-plus";
 			dr_mode = "otg";
+			num-hc-interrupters = /bits/ 16 <3>;
 		};
 
 		qcom,usbbam@a704000 {
@@ -340,15 +341,15 @@
 			 USB3_DP_PCS_USB3_LFPS_DET_HIGH_COUNT_VAL          0xF8
 			 USB3_DP_PCS_USB3_RXEQTRAINING_DFE_TIME_S2         0x07>;
 	};
-	/* xpeng 6.6: usb1 (secondary controller, disabled, unused on xpeng) and its PHYs
-	 * usb2_phy1/usb_qmp_phy (uni PHY; its K5 dt-bindings header is not in K6) dropped */
-
-	/* Secondary USB port related High Speed PHY */
+	usb_audio_qmi_dev {
+		compatible = "qcom,usb-audio-qmi-dev";
+		iommus = <&apps_smmu 0x180f 0x0>;
+		qcom,iommu-dma = "disabled";
+		qcom,usb-audio-stream-id = <0xf>;
+		qcom,usb-audio-intr-num = <2>;
+	};
 
 	usb_nop_phy: usb_nop_phy {
 		compatible = "usb-nop-xceiv";
 	};
-
-	/* Secondary USB port related QMP PHY */
-	/* xpeng 6.6: usb-audio-qmi dropped (B2 2.6, no K6/M6 driver; audio decision M3) */
 };

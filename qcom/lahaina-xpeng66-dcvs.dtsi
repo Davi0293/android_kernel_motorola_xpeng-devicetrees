@@ -1,42 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/*
- * lahaina-xpeng66-dcvs.dtsi -- xpeng 6.6 M5: bus DCVS (L3 / LLCC / DDR scaling).
- *
- * Framework: K6 drivers/soc/qcom/dcvs (qcom-dcvs.ko = dcvs + dcvs_icc +
- * dcvs_epss, memlat.ko, bwmon.ko, qcom-pmu-lib.ko; DDR memlat reads the LLCC
- * PMU through drivers/perf/qcom_llcc_pmu.ko and llcc-pmu@9095000 in lahaina.dtsi).
- * Every property below is one the 6.6 drivers parse (dcvs.c qcom_dcvs_hw_probe /
- * populate_freq_table, dcvs_epss.c populate_l3_table / populate_shared_offset,
- * dcvs_icc.c setup_icc_sp_device, memlat.c memlat_grp_probe / memlat_mon_probe,
- * bwmon.c configure_bwmon_resources / configure_bwmon_hw / bwmon_dcvs_register,
- * pmu_lib.c init_pmu_events). Node layout follows parrot.dtsi (6.6); the LLCC
- * hw + bwmon4 LLCC form follows sm6150/pineapple.dtsi (6.6), as parrot has no
- * LLCC DCVS hw. Values are lahaina's 5.4 ones (5.4 lahaina.dtsi devfreq/memlat
- * block), as already run on xpeng 5.10 (lahaina-xpeng-dcvs.dtsi, raw material).
- *
- * Nothing to switch off: the 5.4 devfreq-icc / bimc-bwmon / arm-memlat nodes and
- * the EPSS L3 interconnect provider are not in the 6.6 lahaina.dtsi (B1 D6), so
- * dcvs_epss is the only L3 voter.
- *
- *  - L3: EPSS at 0x18590000 (cpufreq_hw domains sit at +0x1000..+0x3fff, mapped
- *    by qcom-cpufreq-hw; dcvs_epss uses plain devm_ioremap, no region request).
- *    LUT at +0x100 (40 rows of 4 bytes, the default qcom,ftbl-row-size), one
- *    shared vote at +0x90 (domain 0 of the old epss-l3 EPSS_L3_VOTE_REG).
- *  - LLCC (gem_noc APPSS_PROC -> LLCC) and DDR (mc_virt LLCC -> EBI1): ICC slow
- *    path (ACTIVE_ONLY tag). No dcvs_fp fast path (not validated on lahaina).
- *  - No DDRQOS hw: dcvs_icc votes it with QCOM_ICC_TAG_PERF_MODE, but lahaina.c
- *    bcm_mc0 has no perf_mode_mask (5.4 used AOP qoslat instead).
- *  - DDR tables per /memory ddr_device_type (of_fdt_get_ddrtype): 7 = LPDDR4X,
- *    8 = LPDDR5 (xpeng). 5.4 opp-supported-hw 0x80 = type 7 only, 0x100 = type 8.
- *  - memlat miss events: 0x17 L2D refill (L3), 0x2A L3D refill (LLCC),
- *    0x1000 LLCC PMU read miss (DDR), as 5.4 lahaina.
- *  - qcom,pmu: no pmu-base (that is the CPUCP shared memory on parrot; lahaina
- *    has no CPUCP), no AMU ids (A55 has no AMU), no qcom,long-counter.
- *  - Node names / unit addresses are the 5.10 ones, so vendor_b's
- *    init.kernel.post_boot.sh and powerhint_lahaina.json (bus_dcvs/LLCC/
- *    90b6400.qcom,bwmon-llcc, globs ending in bwmon-ddr, bwmon-l3, latfloor,
- *    gold, prime, and {LLCC,DDR}/boost_freq) find the same sysfs paths.
- */
 
 &soc {
 	qcom_pmu: qcom,pmu {

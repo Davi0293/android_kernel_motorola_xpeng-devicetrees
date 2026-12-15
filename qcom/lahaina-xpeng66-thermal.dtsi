@@ -1,33 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/*
- * lahaina-xpeng66-thermal.dtsi -- xpeng 6.6 M5 thermal: cooling devices, zone fixes,
- * thermal-engine needs. Include AFTER lahaina-xpeng-thermal-zones.dtsi and
- * lahaina-xpeng-modem.dtsi (it edits zones/labels they define).
- * Worklog: 6.6/port-notes/m5/thermal.md; modules: 6.6/port-notes/m5/thermal.load.
- *
- * 1) lahaina-thermal.dtsi (5.4/5.10 era) puts qcom,thermal-pause, qcom,limits-dcvs and
- *    qcom,cpu-voltage-cdev UNDER &cpufreq_hw. The 5.10 QTI qcom-cpufreq-hw ran
- *    of_platform_populate() on its node; the 6.6 one does not, so those three nodes never got a
- *    platform device (no thermal-pause cooling devices: every &thermal_pauseNN map unbound).
- *    Parrot 6.6 (parrot-thermal.dtsi qcom,cpu-pause) puts them straight under &soc: same here,
- *    same labels (the zones reference them).
- * 2) Cooling devices the 6.6 thermal-engine-v2 looks up by type (parrot-thermal.dtsi):
- *    cpu-cluster0/1/2 (qti_cpufreq_cdev), gpu (qti_devfreq_cdev), pause-cpuN (thermal_pause).
- * 3) qcom,cc-cooling-devices: the 6.6 cpu_voltage_cooling.c reads qcom,cluster0 / qcom,cluster1
- *    (first CPU of each), not the binding's qcom,cpus (kept for the binding) - with qcom,cpus only
- *    it fails "No cluster available" (-EINVAL), the 5.10 -22.
- * 4) Zones: frequency cooling maps <NO_LIMIT NO_LIMIT> get polling-delay-passive = 10 ms as parrot
- *    6.6 does (step_wise moves one state per evaluation; with 0 the tsens-interrupt-driven zones
- *    moved one state per interrupt). mdmss-1/2-step merged into mdmss-1/2-usr (6.6 thermal_of
- *    gives a sensor to the FIRST zone naming it: the -usr zones never registered), as
- *    tools/k66/thermal-merge.py does for lahaina-thermal.dtsi.
- * 5) Board mitigation of QTI's lahaina-thermal-overlay.dtsi (in the stock xpeng DTBO, never on
- *    5.10): BCL (pm8350b vbat), SoC-depletion, PMIC over-temperature maps, 6.6 syntax
- *    (THERMAL_MAX_LIMIT -> THERMAL_NO_LIMIT); parrot 6.6 has the same in parrot-thermal-overlay.dtsi.
- *    pm8350c-bcl-lvl* (vph) stay map-less: QTI marked those zones disable-thermal-zone.
- * 6) thermal-engine (Moto xpeng policy): battery charge-current levels and the mmi_sys_temp zones
- *    (5.10 lahaina-xpeng-thermal-engine.dtsi, carried over unchanged).
- */
 #include <dt-bindings/thermal/thermal_qti.h>
 
 /* ---- 1) out of &cpufreq_hw ---- */

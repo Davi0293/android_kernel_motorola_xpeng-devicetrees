@@ -1,13 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/*
- * lahaina-xpeng66-video.dtsi -- xpeng 6.6 M10 video (Iris2, HFI gen1 firmware vpu20_4v).
- *
- * The 6.6 video-driver (msm_video) only speaks HFI gen2 and has no lahaina platform; the signed vpu20_4v firmware
- * speaks gen1, so 6.6 runs the LOS 5.4 msm_vidc as 5.10 did (tools/k66/build-video.sh). lahaina.dtsi in the 6.6
- * tree does not include the stock lahaina-vidc.dtsi (5.10's did): included here. The driver loads the firmware
- * itself (no PIL), so the vidc node carries what the disabled pil-tz-generic qcom,venus@aab0000 node had for it:
- * the carveout and the TZ PAS id (same overrides as the 5.10 lahaina-xpeng-video.dtsi).
- */
 #include "lahaina-vidc.dtsi"
 
 &msm_vidc {

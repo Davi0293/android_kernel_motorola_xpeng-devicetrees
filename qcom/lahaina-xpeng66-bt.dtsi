@@ -1,14 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/*
- * xpeng 6.6 M8: Bluetooth (QCA6490 "HSP", HCI over HS-UART QUP SE18 = /dev/ttyHS0).
- * Driver: M6 bt-kernel pwr/btpower.ko (qcom,qca6490 match, 5.4 property names) +
- * K6 msm_geni_serial.ko. Worklog: 6.6/port-notes/m8/bt.md.
- *
- * lahaina.dtsi bluetooth: bt_qca6490 already has BT_EN gpio65 (bt_en_sleep), SW_CTRL
- * gpio153 and the five RPMh rails; qupv3_se18_4uart (lahaina-qupv3.dtsi) matches the
- * parrot 6.6 HS-UART layout, is enabled in lahaina.dtsi and aliased hsuart0. This file
- * only restores what xpeng's 5.4 kernel had on the btpower node.
- */
 
 &bluetooth {
 	/* WL_EN: btpower waits 100 ms for AON to discharge when WLAN is off (BT_EN vs WL_EN) */

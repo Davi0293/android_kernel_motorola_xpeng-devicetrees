@@ -1,25 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/*
- * xpeng 6.6 M8: NFC (ST21NFC on QUP se15 I2C, 1 MHz, addr 0x08 -> /dev/st21nfc for the
- * vendor ST HAL). Driver: M6 st/opensource/driver stm_nfc_i2c.ko (QCOM/ST 6.6 st21nfc,
- * same ioctls and misc name as Moto's 5.10 st21nfc), built by
- * tools/k66/build-ext.sh stm_nfc_i2c (+ tools/k66/patches/stm_nfc_i2c).
- * Worklog: 6.6/port-notes/m8/nfc.md. 5.10 counterpart: lahaina-xpeng-nfc.dtsi.
- *
- * Pins as 5.4/5.10: IRQ gpio87, reset (VEN) gpio62, CLKREQ gpio63; property names are
- * the 6.6 gpiod ones (irq-gpios / reset-gpios), as DT6 nfc/st/sun-nfc-common.dtsi.
- *
- * No clkreq-gpios on purpose: with it the 6.6 driver calls msm_gpio_mpm_wake_set(63),
- * and K6 pinctrl-sm8350.c has no wake_reg/wake_bit/intr_wakeup bits (all 0), so that
- * call would set bit 0 of GPIO0's CTL register instead. Moto's 5.10 st21nfc never did the
- * wake-set on xpeng (QCOM_NFC_CLK_REQ_WAKE_SET is ctwo/arcfox only); CLKREQ goes to the
- * PMIC in hardware. No "mmi,status" (/chosen mmi,nfc = "st"): Moto-only gate, the 6.6
- * driver does not read it; xpeng's bootloader sets "st" anyway.
- *
- * The nfc_* pinctrl states are not selected by the driver (5.4/5.10 the same).
- * i2c-msm-geni has no disable-dma knob; the large-read DMA bounce (QUP DMA lesson) is
- * handled in the driver patch (<= 32-byte reads when the length is not DMA-safe).
- */
 
 &qupv3_se15_i2c {
 	status = "ok";

@@ -32,8 +32,5 @@
 	pas-ids = <0xf>;
 	firmware-names = "ipa_fws";
 	memory-regions = <&pil_ipa_gsi_mem>;
-	/* xpeng 6.6: TX completion by polling (6.6 dataipa reads qcom,tx-poll; waipio/bronco set it). Lahaina's
-	 * qcom,tx-napi alone takes the NAPI branch of ipa_gsi_irq_tx_notify_cb(), which never increments
-	 * xmit_eot_cnt (still true in M6 dataipa) -> UL stall after 256 packets (5.10 MODEM.md "SIM test"). */
-	qcom,tx-poll;
+		qcom,tx-poll;
 };

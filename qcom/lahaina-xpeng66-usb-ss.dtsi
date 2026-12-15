@@ -1,19 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/*
- * lahaina-xpeng66-usb-ss.dtsi -- xpeng 6.6 M12: USB SuperSpeed (and the DP alt mode lanes) through
- * the Parade PS5169 redriver. 6.6 version of the 5.10 lahaina-xpeng-usb-ss.dtsi:
- *  - QMP combo PHY: the 6.6 lahaina-usb.dtsi already carries the converted <offset value> init
- *    sequence (same values as the 5.10 file) and lahaina-xpeng-usb.dtsi already sets its pinctrl
- *    to "unused" (gpio81 is CC_OUT for the redriver/dwc3, not the PHY portselect).
- *  - PS5169 (drivers/usb/redriver/ps5169.c, 6.6 redriver core): QUP SE13 I2C 0x30, enable gpio7,
- *    board tuning (config-seq) unchanged from Moto 5.4 / 5.10.
- *  - orientation: 6.6 dwc3-msm reads the PMIC CC_OUT itself ("gpios" on the glue node,
- *    dwc3_msm_orientation_gpio_init) and passes it to the redriver; 5.10 asked the redriver
- *    (redriver_orientation_get), so the gpio moved from the redriver node to &usb0.
- *  - undoes the M2 HS-only block of lahaina-xpeng-usb.dtsi (usb_nop_phy, high-speed).
- * Load order: msm_gpi, i2c-msm-geni, redriver, ps5169 before dwc3-msm in vendor_boot (normal and
- * recovery): dwc3-msm defers until the redriver is registered.
- */
 
 &tlmm {
 	redriver_enable: redriver_enable {

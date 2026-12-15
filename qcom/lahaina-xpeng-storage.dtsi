@@ -1,12 +1,3 @@
-/*
- * lahaina-xpeng-storage.dtsi -- xpeng 5.10 storage: UFS, the HWKM that serves its
- * inline encryption keys, and the DT fstab that must not be used.
- *
- * Like every lahaina-xpeng-*.dtsi without -overlay, it is part of the base dtb
- * (lahaina-moto-base-v2.1.dts), not the dtbo: every label used here is in the base
- * __symbols__, and it keeps working if ABL rejects the dtbo.
- * History: port-notes/m2/PLAN-M2.md.
- */
 
 &ufsphy_mem {
 	/* 5.10 lahaina.dtsi:3140 has no compatible; the board dtsi supplies it */
@@ -38,9 +29,7 @@
 	/* ICE + ICE-HWKM slave, as 5.4 lahaina.dtsi / 5.10 waipio.dtsi. ufs_ice_hwkm is
 	 * read when QTI_HW_KEY_MANAGER is set (ufs-qcom-ice.c:130), as wrapped-key
 	 * encryption needs (moto-lahaina.config). */
-	/* xpeng 6.6 (B2 UFS+ICE, T8, B3 D3 monaco pattern): K6 qcom_ice takes
-	 * one "ice" window; the HWKM slave window (0x1d90000) is on &qcom_hwkm */
-	reg = <0x1d84000 0x3000>,
+		reg = <0x1d84000 0x3000>,
 	      <0x1d88000 0x8000>;
 	reg-names = "ufs_mem", "ice";
 

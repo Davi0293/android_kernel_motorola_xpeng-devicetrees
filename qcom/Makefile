@@ -277,17 +277,11 @@ parrot-dtb-$(CONFIG_ARCH_RAVELIN) += \
 parrot-overlays-dtb-$(CONFIG_ARCH_RAVELIN) += $(RAVELIN_BOARDS) $(RAVELIN_BASE_DTB) $(RAVELIN_4GB_BOARDS) $(RAVELIN_4GB_BASE_DTB)
 dtb-y += $(parrot-dtb-y)
 
-# moto g200 "xpeng" (SM8350 lahaina), 6.6 port: one base DTB + one board
-# overlay (5.10: DT5 qcom/Makefile:83-87 dtbo-y/-base, now add-overlays, which
-# also builds the combined dtb with fdtoverlay, i.e. checks that the overlay
-# applies at build time). pack: dtbo.img = lahaina-xpeng-evb-overlay.dtbo.
+# Motorola Moto G200 (xpeng, SM8350 lahaina) base DTB and board overlay
 LAHAINA_BASE_DTB += lahaina-moto-base-v2.1.dtb
 
 LAHAINA_BOARDS += \
 		lahaina-xpeng-evb-overlay.dtbo
-# EXPERIMENT: GPU step tables (tools/k66/gpu/gen-gpu-dtsi.py); not packed unless pack-xpeng66.sh DTBO=...
-LAHAINA_BOARDS += lahaina-xpeng-evb-gpu900-overlay.dtbo lahaina-xpeng-evb-gpu900b-overlay.dtbo \
-	lahaina-xpeng-evb-gpu840l2-overlay.dtbo
 
 lahaina-dtb-$(CONFIG_ARCH_LAHAINA) += \
 	$(call add-overlays, $(LAHAINA_BOARDS),$(LAHAINA_BASE_DTB))

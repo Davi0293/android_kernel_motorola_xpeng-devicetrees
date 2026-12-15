@@ -1,7 +1,0 @@
-/*
- * xpeng 6.6 EXPERIMENT: the normal board overlay + GPU step table top885 (lahaina-xpeng66-top885.dtsi,
- * 6.6/port-notes/gpu/GPU-900-6.6.md). pack-xpeng66.sh DTBO=lahaina-xpeng-evb-top885-overlay.dtbo.
- */
-#include "lahaina-xpeng-evb-overlay.dts"
-#include <dt-bindings/regulator/qcom,rpmh-regulator-levels.h>
-#include "lahaina-xpeng66-top885.dtsi"
