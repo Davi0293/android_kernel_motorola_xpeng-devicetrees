@@ -10,6 +10,13 @@
 				<&mmss_noc MASTER_CAMNOC_SF &mc_virt SLAVE_EBI1>,
 				<&mmss_noc MASTER_CAMNOC_ICP &mc_virt SLAVE_EBI1>;
 	};
+
+	qcom,cam_smmu {
+		msm_cam_smmu_icp {
+			qcom,iommu-dma-addr-pool = <0x10c00000 0xcf300000>,
+						   <0xe0200000 0x1ed00000>;
+		};
+	};
 };
 
 &msm_cvp {
