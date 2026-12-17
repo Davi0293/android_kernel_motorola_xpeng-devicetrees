@@ -214,3 +214,19 @@
 	};
 };
 
+
+/*
+ * APR (Elite ADSP audio) glink channel, as stock lahaina: without this node the "glink-apr_audio_svc" rx thread
+ * is SCHED_OTHER and has no preposted intents. Every ASM write-done from the ADSP goes through that thread, so
+ * under CPU load the 4 ms FastMixer missed its deadline (53-73 underruns per 20 s with 8 busy threads, 0 with
+ * the thread at SCHED_FIFO 1, which qcom,ch-sched-rt sets).
+ */
+&adsp_pas {
+	glink-edge {
+		qcom,apr_tal_rpmsg {
+			qcom,glink-channels = "apr_audio_svc";
+			qcom,intents = <0x200 20>;
+			qcom,ch-sched-rt;
+		};
+	};
+};
