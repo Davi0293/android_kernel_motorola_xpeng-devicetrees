@@ -64,7 +64,7 @@
 			compatible = "qcom,fastrpc";
 			qcom,glink-channels = "fastrpcglink-apps-dsp";
 			qcom,intents = <0x64 64>;
-			qcom,non-secure-domain;	/* CDSP gets both nodes anyway; ADSP/SDSP: only secure (daemons attach to privileged PDs), as parrot */
+			qcom,non-secure-domain;	/* CDSP gets both nodes anyway; ADSP: only secure (daemons attach to privileged PDs), as parrot */
 			label = "cdsp";
 			qcom,fastrpc-gids = <2908>;
 			qcom,rpc-latency-us = <235>;
@@ -181,6 +181,8 @@
 			compatible = "qcom,fastrpc";
 			qcom,glink-channels = "fastrpcglink-apps-dsp";
 			qcom,intents = <0x64 64>;
+			/* sscrpcd's sensorspd needs the non-secure /dev/fastrpc-sdsp, as upstream sm8350.dtsi */
+			qcom,non-secure-domain;
 			label = "sdsp";
 
 		compute-cb@1 {
