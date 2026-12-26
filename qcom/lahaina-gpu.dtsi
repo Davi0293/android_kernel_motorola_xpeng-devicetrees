@@ -118,7 +118,13 @@
 			qcom,gpu-mempool@3 {
 				reg = <3>;
 				qcom,mempool-page-size = <1048576>;
-				qcom,mempool-reserved = <32>;
+				qcom,mempool-reserved = <16>;
+			};
+			/* 2M Page Pool configuration: one block in the page table each */
+			qcom,gpu-mempool@4 {
+				reg = <4>;
+				qcom,mempool-page-size = <2097152>;
+				qcom,mempool-reserved = <8>;
 			};
 		};
 
