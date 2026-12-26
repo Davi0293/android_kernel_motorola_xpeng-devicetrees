@@ -276,6 +276,7 @@
 
 		mboxes = <&qmp_aop 0>;
 		mbox-names = "aop";
+		qcom,qmp = <&aoss_qmp>;	/* xpeng 6.6: DDR low latency mode, 5.4 kgsl-ddr-qos */
 
 		gmu_user: gmu_user {
 			compatible = "qcom,smmu-gmu-user-cb";
