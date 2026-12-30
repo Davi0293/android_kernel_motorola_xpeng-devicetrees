@@ -291,12 +291,12 @@
 			arm,psci-suspend-param = <0x41000014>;
 		};
 
-		CLUSTER_PWR_DN: cluster-d4 { /* D4 */
+		CLUSTER_PWR_DN: cluster-d4 { /* D4 (upstream sm8350 latencies) */
 			compatible = "domain-idle-state";
 			idle-state-name = "l3-off";
-			entry-latency-us = <1000>;
-			exit-latency-us = <1000>;
-			min-residency-us = <2000>;
+			entry-latency-us = <2752>;
+			exit-latency-us = <3048>;
+			min-residency-us = <6118>;
 			arm,psci-suspend-param = <0x41000044>;
 		};
 	};
@@ -654,7 +654,7 @@
 
 		CLUSTER_PD: cluster-pd {
 			#power-domain-cells = <0>;
-			domain-idle-states = <&CLUSTER_CLK_GATE &CLUSTER_PWR_DN>;
+			domain-idle-states = <&CLUSTER_PWR_DN>;
 		};
 	};
 
